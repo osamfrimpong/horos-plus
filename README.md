@@ -1,31 +1,31 @@
-## Build instructions
+# Horos build instructions
 
-### Prerequisites
+## Prerequisites
 
-1. `cmake` and `pkg-config` must be in the system's `PATH` or installed at `/opt/local/bin` (Intel) or `/opt/homebrew/bin` (Apple Silicon).
-3. `git-lfs` must be in the installed (for VTK-m) (https://git-lfs.github.com/) 
-4. Patience or a fast Mac, a full build takes from 5 minutes to 30 minutes.
+- macOS and Xcode with the macOS SDK. The current project configuration builds for Apple Silicon (`arm64`) and targets macOS 12 or later.
+- `cmake`, `pkg-config`, and `git-lfs` on `PATH` (for example, install them with Homebrew).
+- Enough free space and time for the native dependencies; a clean build can take 5–30 minutes or longer.
 
-### Build
+## Get the source
 
-1. Clone the repository: `git clone https://github.com/frnext/horos.git`
+```sh
+git clone --branch macos-27.2.1 https://github.com/osamfrimpong/horos-plus.git
+cd horos-plus
+git submodule update --init --depth 1
+```
 
-### Option 1 (GUI)
+The build checks that the pinned top-level submodules are present. It does not download or change Git submodules during an Xcode build. The dependencies' nested testing-data submodules are not needed to build Horos.
 
-1. Open `Horos.xcodeproj` in Xcode
-2. Build (Command+B)
+## Build
 
-### Option 2 (terminal)
+Open `Horos.xcodeproj` in Xcode and build the `Horos` scheme, or use the command line:
 
-1. Go to the project root directory
-2. `make`
+```sh
+xcodebuild -project Horos.xcodeproj -scheme Horos -configuration Release \
+  -derivedDataPath "$PWD/build" CODE_SIGNING_ALLOWED=NO \
+  ARCHS=arm64 ONLY_ACTIVE_ARCH=YES
+```
 
-## Additional remarks
+For a Debug build, run `make`. To prepare the bundled archives separately, build the `Unzip Binaries` target.
 
-The project uses git submodules and depends on files that are in a zipped format.
-The build process takes care of these dependencies, but you can invoke the steps manually:
-
-- To unzip the binaries, you can build the target `Unzip Binaries`
-- To initialize the submodules: `git submodule update --init --recursive`
-
-For more information on this code, visit [horosproject.org](https://horosproject.org/get-involved/)
+For more about the project, visit [horosproject.org](https://horosproject.org/get-involved/).
