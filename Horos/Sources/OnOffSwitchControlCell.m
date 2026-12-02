@@ -58,8 +58,8 @@ The Horos Project was based originally upon the OsiriX Project which at the time
 #define TWO_THIRDS (2.0 / 3.0)
 
 #define THUMB_WIDTH_FRACTION 0.45f
-#define THUMB_CORNER_RADIUS 2.5f
-#define FRAME_CORNER_RADIUS 2.5f
+#define THUMB_CORNER_RADIUS 1.5f
+#define FRAME_CORNER_RADIUS 1.5f
 
 #define THUMB_GRADIENT_MAX_Y_WHITE 1.0f
 #define THUMB_GRADIENT_MIN_Y_WHITE 0.9f
@@ -315,34 +315,30 @@ NSRect DKCenterRect(NSRect smallRect, NSRect bigRect)
 	CGContextRef quartzContext = [context graphicsPort];
 	CGContextBeginTransparencyLayer(quartzContext, /*auxInfo*/ NULL);
 
-	//Draw the background, then the frame.
-	NSBezierPath *borderPath = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(cellFrame, 1.0f, 1.0f) xRadius:FRAME_CORNER_RADIUS yRadius:FRAME_CORNER_RADIUS];
+	// Draw a modern flat, minimal-radius track with a crisp semantic border.
+	NSRect trackRect = NSInsetRect(cellFrame, 1.0f, 1.0f);
+	NSBezierPath *borderPath = [NSBezierPath bezierPathWithRoundedRect:trackRect xRadius:FRAME_CORNER_RADIUS yRadius:FRAME_CORNER_RADIUS];
 
-	[[NSColor colorWithCalibratedWhite:BORDER_WHITE alpha:1.0f] setStroke];
+	NSColor *trackFill = [NSColor quaternaryLabelColor];
+	if (![self allowsMixedState]) {
+		if ([self state] == NSControlStateValueOn) {
+			trackFill = self.customOnColor ?: [NSColor controlAccentColor];
+		} else if (self.customOffColor) {
+			trackFill = self.customOffColor;
+		}
+	}
+	[trackFill setFill];
+	[borderPath fill];
+
+	[[NSColor separatorColor] setStroke];
+	[borderPath setLineWidth:1.0f];
 	[borderPath stroke];
-	
-	NSColor *startColor = [NSColor colorWithCalibratedWhite:BACKGROUND_GRADIENT_MAX_Y_WHITE alpha:1.0f];
-	NSColor *endColor = [NSColor colorWithCalibratedWhite:BACKGROUND_GRADIENT_MIN_Y_WHITE alpha:1.0f];
-	NSGradient *background = [[[NSGradient alloc] initWithStartingColor:startColor endingColor:endColor] autorelease];
-	[background drawInBezierPath:borderPath angle:DOWNWARD_ANGLE_IN_DEGREES_FOR_VIEW(controlView)];
 
 	[context saveGraphicsState];
-	
-	[[NSBezierPath bezierPathWithRoundedRect:cellFrame xRadius:FRAME_CORNER_RADIUS yRadius:FRAME_CORNER_RADIUS] addClip];
-	
-	// NOTE(dk): start additions
-	if (USE_COLORED_GRADIENTS && ![self allowsMixedState]) {
-		[self tintBackgroundWithFrame:cellFrame inView:controlView];
+	[[NSBezierPath bezierPathWithRoundedRect:trackRect xRadius:FRAME_CORNER_RADIUS yRadius:FRAME_CORNER_RADIUS] addClip];
+	if (SHOW_ONOFF_LABELS && ![self allowsMixedState]) {
+		[self drawOnOffLabelsWithFrame:cellFrame inView:controlView];
 	}
-	// NOTE(dk): end additions
-	
-	NSGradient *backgroundShadow = [[[NSGradient alloc] initWithStartingColor:[NSColor colorWithCalibratedWhite:BACKGROUND_SHADOW_GRADIENT_WHITE alpha:BACKGROUND_SHADOW_GRADIENT_MAX_Y_ALPHA] endingColor:[NSColor colorWithCalibratedWhite:BACKGROUND_SHADOW_GRADIENT_WHITE alpha:BACKGROUND_SHADOW_GRADIENT_MIN_Y_ALPHA]] autorelease];
-	NSRect backgroundShadowRect = cellFrame;
-	if (![controlView isFlipped])
-		backgroundShadowRect.origin.y += backgroundShadowRect.size.height - BACKGROUND_SHADOW_GRADIENT_HEIGHT;
-	backgroundShadowRect.size.height = BACKGROUND_SHADOW_GRADIENT_HEIGHT;
-	[backgroundShadow drawInRect:backgroundShadowRect angle:DOWNWARD_ANGLE_IN_DEGREES_FOR_VIEW(controlView)];
-
 	[context restoreGraphicsState];
 
 	[self drawInteriorWithFrame:cellFrame inView:controlView];
@@ -389,18 +385,15 @@ NSRect DKCenterRect(NSRect smallRect, NSRect bigRect)
 		trackingThumbCenterX = [self centerXForThumbWithFrame:cellFrame];
 	}
 
-	NSBezierPath *thumbPath = [NSBezierPath bezierPathWithRoundedRect:thumbFrame xRadius:THUMB_CORNER_RADIUS yRadius:THUMB_CORNER_RADIUS];
-	NSShadow *thumbShadow = [[[NSShadow alloc] init] autorelease];
-	[thumbShadow setShadowColor:[NSColor colorWithCalibratedWhite:THUMB_SHADOW_WHITE alpha:THUMB_SHADOW_ALPHA]];
-	[thumbShadow setShadowBlurRadius:THUMB_SHADOW_BLUR];
-	[thumbShadow setShadowOffset:NSZeroSize];
-	[thumbShadow set];
-	[[NSColor whiteColor] setFill];
+	NSRect insetThumbFrame = NSInsetRect(thumbFrame, 1.0f, 1.0f);
+	NSBezierPath *thumbPath = [NSBezierPath bezierPathWithRoundedRect:insetThumbFrame xRadius:THUMB_CORNER_RADIUS yRadius:THUMB_CORNER_RADIUS];
+	[[NSColor controlBackgroundColor] setFill];
 	if ([self showsFirstResponder] && ([self focusRingType] != NSFocusRingTypeNone))
 		NSSetFocusRingStyle(NSFocusRingBelow);
 	[thumbPath fill];
-	NSGradient *thumbGradient = [[[NSGradient alloc] initWithStartingColor:[NSColor colorWithCalibratedWhite:THUMB_GRADIENT_MAX_Y_WHITE alpha:1.0f] endingColor:[NSColor colorWithCalibratedWhite:THUMB_GRADIENT_MIN_Y_WHITE alpha:1.0f]] autorelease];
-	[thumbGradient drawInBezierPath:thumbPath angle:DOWNWARD_ANGLE_IN_DEGREES_FOR_VIEW(controlView)];
+	[[NSColor separatorColor] setStroke];
+	[thumbPath setLineWidth:1.0f];
+	[thumbPath stroke];
 
 	[context restoreGraphicsState];
 

@@ -1,67 +1,42 @@
-/* iOS in general */
-@media only screen and (max-device-width: 1024px), only screen and (max-device-width: 480px), only screen and (-webkit-min-device-pixel-ratio: 2) {
+/* Responsive mobile & tablet adjustments */
 
-}
-	
-/* all iPhone and iPod Touch */
-@media only screen and (max-device-width: 480px), only screen and (max-device-width: 480px) and (-webkit-min-device-pixel-ratio: 2) {
-	
+@media only screen and (max-width: 640px) {
 	body {
-		font-size: 8pt;
+		font-size: 13px;
+	}
+
+	body > * {
+		padding: 0 12px;
+	}
+
+	#content {
+		margin: 14px auto;
+		padding: 0 12px;
 	}
 
 	#subheader {
-		font-size: 8pt;
+		font-size: 11px;
+		padding: 6px 12px;
 	}
-	
+
 	#userbox {
 		position: relative;
-		top: -8pt;
+		top: 0;
 	}
-	
+
 	#userbox .text {
 		display: none;
 	}
-	
+
 	.details {
 		display: none;
 	}
-	
-}
 
-@media only screen and (max-device-width: 480pt) and (orientation:portrait), only screen and (-webkit-min-device-pixel-ratio: 2) and (orientation:portrait) {
-	
 	#content > div > div {
-		margin: 2pt 0 2pt 0;
+		margin: 4px 0;
 	}
-	
+
 	#content > div > .title {
-		margin: 2pt 0 2pt 0;
+		margin: 8px 0 4px 0;
 	}
-		
-}
-
-
-
-/* iPad */
-@media only screen and (max-device-width: 1024pt) {
-
-}
-
-/* iPhone and iPod Touch (320x480) */
-@media only screen and (max-device-width: 480pt) {
-
-}
-
-/* iPhone 4 (Retina) */
-@media only screen and (-webkit-min-device-pixel-ratio: 2) {
-	
-}
-
-@media (orientation:landscape) {
-
-}
-
-@media (orientation:portrait) {
-
 }

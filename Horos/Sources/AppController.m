@@ -46,6 +46,7 @@
 
 #import "ToolbarPanel.h"
 #import "ThumbnailsListPanel.h"
+#import "HorosUITheme.h"
 #import "AppController.h"
 #import "PreferencesWindowController.h"
 #import "BrowserController.h"
@@ -2846,6 +2847,8 @@ static BOOL firstCall = YES;
 
         [[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(normalizeToolbarItemImage:) name: NSToolbarWillAddItemNotification object: nil];
 
+        [HorosUITheme install];
+
         #ifndef OSIRIX_LIGHT
         [VRView testGraphicBoard];
         #endif
@@ -2872,6 +2875,10 @@ static const CGFloat toolbarImageSideTolerance = 36; // leaves the slightly-over
 // below only fires when the item is inserted.
 + (NSImage*) toolbarSizedImage: (NSImage*) image
 {
+    NSImage *modernSymbol = [HorosUITheme modernSymbolForIdentifierOrName: image.name];
+    if( modernSymbol)
+        return modernSymbol;
+
     NSSize size = image.size;
     CGFloat largestSide = MAX( size.width, size.height);
 
@@ -2899,10 +2906,13 @@ static const CGFloat toolbarImageSideTolerance = 36; // leaves the slightly-over
     if( [item isKindOfClass: [NSToolbarItem class]] == NO)
         return;
 
-    if( item.view != nil) // custom-view items are sized by their view, not their image
+    if( item.view != nil) { // custom-view items are sized by their view, not their image
+        [HorosUITheme styleToolbarItem: item];
         return;
+    }
 
     item.image = [AppController toolbarSizedImage: item.image];
+    [HorosUITheme styleToolbarItem: item];
 }
 
 static BOOL initialized = NO;
@@ -3475,6 +3485,9 @@ static BOOL initialized = NO;
 - (void) applicationDidFinishLaunching:(NSNotification*) aNotification
 {
 	unlink( "/tmp/kill_all_storescu");
+
+    [HorosUITheme installAppearanceMenuInMainMenu];
+    [HorosUITheme refreshAllWindows];
 	
     [[[NSWorkspace sharedWorkspace] notificationCenter]
             addObserver:self

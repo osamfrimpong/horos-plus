@@ -51,6 +51,7 @@
 #import "DicomImage.h"
 #import "DicomDatabase.h"
 #import "N2Debug.h"
+#import "HorosUITheme.h"
 
 static	BOOL dontEnterMagneticFunctions = NO;
 static	BOOL dontWindowDidChangeScreen = NO;
@@ -564,8 +565,9 @@ static BOOL protectedReentryWindowDidResize = NO;
         [[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(windowWillCloseNotification:) name: NSWindowWillCloseNotification object: nil];
 	}
 
-    // Override toolbar style
-    self.window.toolbarStyle = NSWindowToolbarStyleExpanded;
+    // Apply modern compact unified toolbar style and sharp theme controls
+    self.window.toolbarStyle = NSWindowToolbarStyleUnifiedCompact;
+    [HorosUITheme applyToWindow:self.window];
 
 	return self;
 }

@@ -64,6 +64,7 @@
 #import <ScreenSaver/ScreenSaverView.h>
 #import "AppController.h"
 #import "ToolbarPanel.h"
+#import "HorosUITheme.h"
 #import "ThumbnailsListPanel.h"
 #import "DCMView.h"
 #import "StudyView.h"
@@ -4101,7 +4102,7 @@ static volatile int numberOfThreadsForRelisce = 0;
                             bkgColor = [NSColor colorWithCalibratedRed: 1.0-bkgColor.redComponent green: 1.0-bkgColor.greenComponent blue:1.0-bkgColor.blueComponent alpha: bkgColor.alphaComponent];
                         
                         [bkgColor set];
-                        [[NSBezierPath bezierPathWithRoundedRect: NSMakeRect( 0, 0, SERIESPOPUPSIZE, SERIESPOPUPSIZE) xRadius: 5 yRadius: 5] fill];
+                        [[NSBezierPath bezierPathWithRoundedRect: NSMakeRect( 0, 0, SERIESPOPUPSIZE, SERIESPOPUPSIZE) xRadius: 1.5 yRadius: 1.5] fill];
                         [s drawAtPoint: NSMakePoint( (SERIESPOPUPSIZE - s.size.width) / 2, (SERIESPOPUPSIZE - s.size.height) /2)];
                         [number unlockFocus];
                         
@@ -7207,8 +7208,10 @@ static ViewerController *draggedController = nil;
     if( [AppController USETOOLBARPANEL] == NO && [[NSUserDefaults standardUserDefaults] boolForKey: @"USEALWAYSTOOLBARPANEL2"] == NO)
     {
         [[self window] setToolbar: toolbar];
+        [[self window] setToolbarStyle: NSWindowToolbarStyleUnifiedCompact];
         [[self window] setShowsToolbarButton:NO];
         [[[self window] toolbar] setVisible: YES];
+        [HorosUITheme applyToWindow: [self window]];
     }
     
 #ifdef EXPORTTOOLBARITEM

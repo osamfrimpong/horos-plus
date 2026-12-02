@@ -1890,6 +1890,8 @@
 		BF3F21C909CB8773002736A5 /* diutils.h in Headers */ = {isa = PBXBuildFile; fileRef = BFBF3BD709B6828100545F5E /* diutils.h */; };
 		BF4108EA0B126C7800AAC648 /* DarkBox.h in Headers */ = {isa = PBXBuildFile; fileRef = BF4108E60B126C7800AAC648 /* DarkBox.h */; };
 		BF4108EB0B126C7800AAC648 /* DarkBox.m in Sources */ = {isa = PBXBuildFile; fileRef = BF4108E70B126C7800AAC648 /* DarkBox.m */; };
+		D4E5F6A12612020000000001 /* HorosUITheme.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000003 /* HorosUITheme.h */; };
+		D4E5F6A12612020000000002 /* HorosUITheme.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000004 /* HorosUITheme.m */; };
 		BF432BCD09E313EF00AC322E /* DCMTKQueryNode.h in Headers */ = {isa = PBXBuildFile; fileRef = BF432BC709E313EE00AC322E /* DCMTKQueryNode.h */; };
 		BF432BCE09E313EF00AC322E /* DCMTKQueryNode.mm in Sources */ = {isa = PBXBuildFile; fileRef = BF432BC809E313EF00AC322E /* DCMTKQueryNode.mm */; };
 		BF432BDB09E31B9B00AC322E /* DCMTKStudyQueryNode.h in Headers */ = {isa = PBXBuildFile; fileRef = BF432BD509E31B9A00AC322E /* DCMTKStudyQueryNode.h */; };
@@ -4458,6 +4460,8 @@
 		BF3BB37F067808D5004F6E91 /* DCMTransferSyntax.m */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = DCMTransferSyntax.m; sourceTree = "<group>"; };
 		BF4108E60B126C7800AAC648 /* DarkBox.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DarkBox.h; sourceTree = "<group>"; };
 		BF4108E70B126C7800AAC648 /* DarkBox.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = DarkBox.m; sourceTree = "<group>"; };
+		D4E5F6A12612020000000003 /* HorosUITheme.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosUITheme.h; sourceTree = "<group>"; };
+		D4E5F6A12612020000000004 /* HorosUITheme.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosUITheme.m; sourceTree = "<group>"; };
 		BF432BC709E313EE00AC322E /* DCMTKQueryNode.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DCMTKQueryNode.h; sourceTree = "<group>"; };
 		BF432BC809E313EF00AC322E /* DCMTKQueryNode.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = DCMTKQueryNode.mm; sourceTree = "<group>"; };
 		BF432BD509E31B9A00AC322E /* DCMTKStudyQueryNode.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DCMTKStudyQueryNode.h; sourceTree = "<group>"; };
@@ -7110,6 +7114,8 @@
 				AB0CA46005BE159500F52729 /* ColorTransferView.m */,
 				BF4108E60B126C7800AAC648 /* DarkBox.h */,
 				BF4108E70B126C7800AAC648 /* DarkBox.m */,
+				D4E5F6A12612020000000003 /* HorosUITheme.h */,
+				D4E5F6A12612020000000004 /* HorosUITheme.m */,
 				BF00C95806F3F43900715191 /* DCMCursor.h */,
 				BF00C95906F3F43900715191 /* DCMCursor.m */,
 				7E172F540933CAE00057BCE8 /* DCMObjectDBImport.h */,
@@ -9597,6 +9603,7 @@
 				AB80EBAD0AF1F5B600E7E934 /* AYNSImageToDicom.h in Headers */,
 				CE6692DA0AF545F90073D923 /* printView.h in Headers */,
 				BF4108EA0B126C7800AAC648 /* DarkBox.h in Headers */,
+				D4E5F6A12612020000000001 /* HorosUITheme.h in Headers */,
 				BF09B13F0B2E681D00AA97E2 /* OSIWindowController.h in Headers */,
 				ABC3E5530B330A58006704E3 /* DNDArrayController.h in Headers */,
 				ABC3E55B0B330A69006704E3 /* sourcesTableView.h in Headers */,
@@ -11286,6 +11293,7 @@
 				AB80EBAE0AF1F5B600E7E934 /* AYNSImageToDicom.m in Sources */,
 				CE6692DB0AF545F90073D923 /* printView.m in Sources */,
 				BF4108EB0B126C7800AAC648 /* DarkBox.m in Sources */,
+				D4E5F6A12612020000000002 /* HorosUITheme.m in Sources */,
 				BF09B1400B2E681D00AA97E2 /* OSIWindowController.m in Sources */,
 				ABC3E5520B330A58006704E3 /* DNDArrayController.m in Sources */,
 				ABC3E55A0B330A69006704E3 /* sourcesTableView.m in Sources */,

@@ -42,6 +42,7 @@
 #import "NSWindow+N2.h"
 #import "N2Debug.h"
 #import "Notifications.h"
+#import "HorosUITheme.h"
 
 extern BOOL USETOOLBARPANEL;
 
@@ -133,6 +134,7 @@ static int fixedHeight = 100;
         
         [self.window safelySetMovable:NO];
         [self.window setShowsToolbarButton:NO];
+        [HorosUITheme applyToWindow:self.window];
 	}
 	
 	return self;

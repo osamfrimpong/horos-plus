@@ -97,7 +97,7 @@
 
 - (void)drawWithFrame:(NSRect)frame inView:(NSView *)controlView
 {
-    [[NSColor colorWithCalibratedWhite:0.666 alpha:0.333] setStroke];
+    [[NSColor separatorColor] setStroke];
     [NSBezierPath setDefaultLineWidth:1];
     [NSBezierPath strokeLineFromPoint:NSMakePoint(frame.origin.x, frame.origin.y+frame.size.height+1.5) toPoint:NSMakePoint(frame.origin.x+frame.size.width, frame.origin.y+frame.size.height+1.5)];
 

@@ -40,11 +40,12 @@
 @implementation DarkBox
 
 - (void)drawRect:(NSRect)rect{
-	NSColor *backgroundColor = [NSColor  colorWithCalibratedRed:0.7 green:0.7 blue:0.7 alpha:0.25];
-	[backgroundColor setFill];	
+	NSColor *backgroundColor = [[NSColor controlBackgroundColor] colorWithAlphaComponent:0.75];
+	[backgroundColor setFill];
 	[NSBezierPath fillRect:rect];
+	[[NSColor separatorColor] setFill];
+	[NSBezierPath fillRect:NSMakeRect(NSMinX(self.bounds), NSMinY(self.bounds), NSWidth(self.bounds), 1.0)];
 	[super drawRect:rect];
-
 }
 
 @end

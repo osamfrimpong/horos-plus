@@ -277,7 +277,7 @@
 	
 	[NSGraphicsContext saveGraphicsState];
 	
-	[[[NSColor grayColor] colorWithAlphaComponent:0.5] set];
+	[[NSColor separatorColor] set];
 	[NSBezierPath strokeLineFromPoint:frame.origin+NSMakeSize(-2, frame.size.height) toPoint:frame.origin+frame.size+NSMakeSize(2,0)];
 	
 	[NSGraphicsContext restoreGraphicsState];

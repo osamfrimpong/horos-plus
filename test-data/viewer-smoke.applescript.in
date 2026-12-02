@@ -1,0 +1,69 @@
+-- The shell runner replaces the app path before invoking this script.
+on run argv
+    set fixturePath to item 1 of argv
+    set firstViewer to missing value
+
+    tell application __APP_PATH_LITERAL__
+        with timeout of 90 seconds
+            set browserWindowIDs to id of every window
+
+            -- Import is asynchronous. Retry selection until the new viewer opens.
+            repeat 20 times
+                SelectImageFile from ((POSIX file fixturePath) as text)
+                delay 1
+                OpenViewerForSelected
+                delay 1
+
+                repeat with candidate in every window
+                    if (id of candidate is not in browserWindowIDs) and (visible of candidate is true) then
+                        set candidateTitle to name of candidate
+                        if candidateTitle is not "Horos" and candidateTitle is not "Viewer" and candidateTitle is not "No images" and candidateTitle is not "" then
+                            set firstViewer to candidate
+                            exit repeat
+                        end if
+                    end if
+                end repeat
+                if firstViewer is not missing value then exit repeat
+            end repeat
+
+            if firstViewer is missing value then error "Import did not open a visible 2D viewer for " & fixturePath
+            set firstTitle to name of firstViewer
+            log "smoke: first viewer opened: " & firstTitle
+            delay 2
+            log "smoke: closing first viewer"
+            close firstViewer
+            delay 1
+
+            log "smoke: reopening viewer"
+            OpenViewerForSelected
+            set secondViewer to missing value
+            repeat 15 times
+                delay 1
+                repeat with candidate in every window
+                    if (id of candidate is not in browserWindowIDs) and (visible of candidate is true) then
+                        set candidateTitle to name of candidate
+                        if candidateTitle is not "Horos" and candidateTitle is not "Viewer" and candidateTitle is not "No images" and candidateTitle is not "" then
+                            set secondViewer to candidate
+                            exit repeat
+                        end if
+                    end if
+                end repeat
+                if secondViewer is not missing value then exit repeat
+            end repeat
+
+            if secondViewer is missing value then error "Viewer did not reopen for " & fixturePath
+            set secondTitle to name of secondViewer
+            log "smoke: second viewer opened: " & secondTitle
+            log "smoke: closing second viewer"
+            close secondViewer
+            log "smoke: requesting Horos quit"
+            try
+                quit
+            on error errText number errNumber
+                log "smoke: quit request returned " & errNumber & ": " & errText
+            end try
+        end timeout
+    end tell
+
+    return "opened and reopened: " & firstTitle & " / " & secondTitle
+end run

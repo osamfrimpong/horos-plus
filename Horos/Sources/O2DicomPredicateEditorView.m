@@ -269,7 +269,7 @@ enum /*typedef NS_ENUM(NSUInteger, O2ValueRepresentation)*/ {
         // tags pop-up
         
         _tagsPopUp = [[O2DicomPredicateEditorPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-        _tagsPopUp.bezelStyle = NSRoundRectBezelStyle;
+        _tagsPopUp.bezelStyle = NSBezelStyleSmallSquare;
         [_tagsPopUp.cell setControlSize:NSSmallControlSize];
         _tagsPopUp.font = [NSFont controlContentFontOfSize:[NSFont smallSystemFontSize]];
         _tagsPopUp.autoenablesItems = NO;
@@ -361,7 +361,7 @@ enum /*typedef NS_ENUM(NSUInteger, O2ValueRepresentation)*/ {
         // operators pop-up
         
         _operatorsPopUp = [[O2DicomPredicateEditorPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-        _operatorsPopUp.bezelStyle = NSRoundRectBezelStyle;
+        _operatorsPopUp.bezelStyle = NSBezelStyleSmallSquare;
         [_operatorsPopUp.cell setControlSize:NSSmallControlSize];
         _operatorsPopUp.font = [NSFont controlContentFontOfSize:[NSFont smallSystemFontSize]];
         _operatorsPopUp.autoenablesItems = NO;
@@ -447,7 +447,7 @@ enum /*typedef NS_ENUM(NSUInteger, O2ValueRepresentation)*/ {
         // within pop-up
         
         _withinPopUp = [[O2DicomPredicateEditorPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-        _withinPopUp.bezelStyle = NSRoundRectBezelStyle;
+        _withinPopUp.bezelStyle = NSBezelStyleSmallSquare;
         [_withinPopUp.cell setControlSize:NSSmallControlSize];
         _withinPopUp.font = [NSFont controlContentFontOfSize:[NSFont smallSystemFontSize]];
         _withinPopUp.autoenablesItems = NO;
@@ -481,7 +481,7 @@ enum /*typedef NS_ENUM(NSUInteger, O2ValueRepresentation)*/ {
         // code string (CS) pop-up
         
         _codeStringPopUp = [[O2DicomPredicateEditorPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-        _codeStringPopUp.bezelStyle = NSRoundRectBezelStyle;
+        _codeStringPopUp.bezelStyle = NSBezelStyleSmallSquare;
         [_codeStringPopUp.cell setControlSize:NSSmallControlSize];
         _codeStringPopUp.font = [NSFont controlContentFontOfSize:[NSFont smallSystemFontSize]];
         _codeStringPopUp.autoenablesItems = NO;

@@ -40,6 +40,7 @@
 #include "options.h"
 
 #import "ToolbarPanel.h"
+#import "HorosUITheme.h"
 #import "DicomDatabase.h"
 #import "DicomDatabase+Routing.h"
 #import "DicomDatabase+Clean.h"
@@ -317,40 +318,40 @@ static volatile BOOL waitForRunningProcess = NO;
     
     if( mode == -1) //Small
     {
-        [albumTable setRowHeight: 13];
-        [_sourcesTableView setRowHeight: 13];
-        [databaseOutline setRowHeight: 13];
+        [albumTable setRowHeight: 20];
+        [_sourcesTableView setRowHeight: 20];
+        [databaseOutline setRowHeight: 20];
         if( gHorizontalHistory)
-            [comparativeTable setRowHeight: 13];
+            [comparativeTable setRowHeight: 19];
         else
-            [comparativeTable setRowHeight: 24];
-        [_activityTableView setRowHeight: 34];
+            [comparativeTable setRowHeight: 28];
+        [_activityTableView setRowHeight: 38];
         [oMatrix setCellSize: NSMakeSize( 105 * 0.8, 113 * 0.8)];
     }
     
     if( mode == 0) // Regular
     {
-        [albumTable setRowHeight: 17];
-        [_sourcesTableView setRowHeight: 17];
-        [databaseOutline setRowHeight: 17];
+        [albumTable setRowHeight: 25];
+        [_sourcesTableView setRowHeight: 25];
+        [databaseOutline setRowHeight: 25];
         if( gHorizontalHistory)
-            [comparativeTable setRowHeight: 16];
+            [comparativeTable setRowHeight: 22];
         else
-            [comparativeTable setRowHeight: 29];
-        [_activityTableView setRowHeight: 38];
+            [comparativeTable setRowHeight: 34];
+        [_activityTableView setRowHeight: 44];
         [oMatrix setCellSize: NSMakeSize( 105, 113)];
     }
     
     if( mode == 1) // Large
     {
-        [albumTable setRowHeight: 25];
-        [_sourcesTableView setRowHeight: 25];
-        [databaseOutline setRowHeight: 22];
+        [albumTable setRowHeight: 30];
+        [_sourcesTableView setRowHeight: 30];
+        [databaseOutline setRowHeight: 30];
         if( gHorizontalHistory)
-            [comparativeTable setRowHeight: 21];
+            [comparativeTable setRowHeight: 26];
         else
-            [comparativeTable setRowHeight: 43];
-        [_activityTableView setRowHeight: 48];
+            [comparativeTable setRowHeight: 46];
+        [_activityTableView setRowHeight: 52];
         [oMatrix setCellSize: NSMakeSize( 105 * 1.3, 113 * 1.3)];
     }
 }
@@ -2604,6 +2605,13 @@ static NSConditionLock *threadLock = nil;
 {
     [self outlineViewRefresh];
     [databaseOutline scrollRowToVisible: [databaseOutline selectedRow]];
+}
+
+- (IBAction)performFindPanelAction:(id)sender
+{
+    if (searchField && self.window) {
+        [self.window makeFirstResponder:searchField];
+    }
 }
 
 - (IBAction)setSearchType: (id)sender
@@ -14386,11 +14394,18 @@ static NSArray*	openSubSeriesArray = nil;
                     [self drawerToggle: self];
             }
             
-            // database : gray background
-            //	[databaseOutline setUsesAlternatingRowBackgroundColors:NO];
-            //	[databaseOutline setBackgroundColor:[NSColor lightGrayColor]];
-            //	[databaseOutline setGridColor:[NSColor darkGrayColor]];
-            //	[databaseOutline setGridStyleMask:NSTableViewSolidHorizontalGridLineMask];
+            // Modern clean table & status bar styling
+            [databaseOutline setUsesAlternatingRowBackgroundColors:NO];
+            [databaseOutline setIntercellSpacing:NSMakeSize(8.0, 2.0)];
+            [databaseOutline setGridColor:[NSColor separatorColor]];
+            [databaseOutline setGridStyleMask:NSTableViewSolidHorizontalGridLineMask];
+            [albumTable setIntercellSpacing:NSMakeSize(4.0, 2.0)];
+            [_sourcesTableView setIntercellSpacing:NSMakeSize(4.0, 2.0)];
+            [_activityTableView setIntercellSpacing:NSMakeSize(4.0, 2.0)];
+            [comparativeTable setIntercellSpacing:NSMakeSize(4.0, 2.0)];
+            [databaseDescription setTextColor:[NSColor secondaryLabelColor]];
+            [databaseDescription setFont:[NSFont monospacedDigitSystemFontOfSize:11.0 weight:NSFontWeightRegular]];
+            [HorosUITheme applyToWindow:self.window];
             
             [[albumTable tableColumnWithIdentifier:@"Source"] setDataCell: [[[PrettyCell alloc] init] autorelease]];
             
@@ -19115,9 +19130,13 @@ restart:
     [toolbar setDelegate: self];
     
     // Attach the toolbar to the document window 
+    [toolbar setShowsBaselineSeparator: NO];
     [self.window setToolbar: toolbar];
+    [self.window setToolbarStyle: NSWindowToolbarStyleUnifiedCompact];
+    [self.window setTitlebarSeparatorStyle: NSTitlebarSeparatorStyleLine];
     [self.window setShowsToolbarButton:NO];
     [[self.window toolbar] setVisible: YES];
+    [HorosUITheme applyToWindow: self.window];
     
     //    [self.window makeKeyAndOrderFront:nil];
     
@@ -19582,22 +19601,16 @@ restart:
 - (NSArray *)toolbarDefaultItemIdentifiers: (NSToolbar *)toolbar
 {
     return [NSArray arrayWithObjects:
-            //          ToggleDrawerToolbarItemIdentifier, // removed from default items because we have a dedicated button on the bottom left of this window
             ImportToolbarItemIdentifier,
-            ExportToolbarItemIdentifier,
-            MailToolbarItemIdentifier,
-            QTSaveToolbarItemIdentifier,
             QueryToolbarItemIdentifier,
             SendToolbarItemIdentifier,
+            ExportToolbarItemIdentifier,
             AnonymizerToolbarItemIdentifier,
-            BurnerToolbarItemIdentifier,
-            XMLToolbarItemIdentifier,
             TrashToolbarItemIdentifier,
             NSToolbarFlexibleSpaceItemIdentifier,
-            ViewersToolbarItemIdentifier,
             ViewerToolbarItemIdentifier,
-            OpenKeyImagesAndROIsToolbarItemIdentifier,
             MovieToolbarItemIdentifier,
+            ViewersToolbarItemIdentifier,
             ReportToolbarItemIdentifier,
             NSToolbarFlexibleSpaceItemIdentifier,
             TimeIntervalToolbarItemIdentifier,
