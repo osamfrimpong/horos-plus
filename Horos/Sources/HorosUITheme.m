@@ -624,6 +624,15 @@ static void HorosApplyRoundedRectBorderShapeIfAvailable(id control)
     // Style custom views inside toolbar items with our flat, borderless modern controls.
     if (item.view != nil) {
         [HorosModernControls modernizeToolbarCustomView:item.view forIdentifier:item.itemIdentifier];
+        NSSize viewSize = item.view.frame.size;
+        if (viewSize.width >= 12.0 && viewSize.height >= 12.0) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+            item.minSize = viewSize;
+            item.maxSize = NSMakeSize(MAX(item.maxSize.width, viewSize.width),
+                                      MAX(item.maxSize.height, viewSize.height));
+#pragma clang diagnostic pop
+        }
         return;
     }
 

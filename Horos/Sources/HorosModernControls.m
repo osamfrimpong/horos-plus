@@ -21,6 +21,7 @@
 static char kHorosOriginalCellImageKey;
 static char kHorosOriginalMenuItemImageKey;
 static char kHorosCustomViewModernizedKey;
+static char kHorosCustomViewPolishedSizeKey;
 
 static NSImage *HorosTintedImage(NSImage *image, NSColor *tintColor, NSSize targetSize)
 {
@@ -937,9 +938,11 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
     }
 }
 
-+ (void)polishSpacingForCustomView:(NSView *)view identifier:(nullable NSString *)identifier
++ (BOOL)polishSpacingForCustomView:(NSView *)view identifier:(nullable NSString *)identifier
 {
-    if (!view || identifier.length == 0) return;
+    if (!view || identifier.length == 0) return NO;
+
+    BOOL didPolish = NO;
 
     if ([identifier isEqualToString:@"Annotations"]) {
         NSMatrix *radioMatrix = nil;
@@ -951,12 +954,14 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
         }
         if (radioMatrix && radioMatrix.numberOfColumns == 2) {
             [self detachConstraintsInView:view];
+            radioMatrix.autorecalculatesCellSize = NO;
             radioMatrix.cellSize = NSMakeSize(74.0, 19.0);
             radioMatrix.intercellSpacing = NSMakeSize(12.0, 2.0);
             [radioMatrix sizeToCells];
             NSSize ms = radioMatrix.frame.size;
             radioMatrix.frame = NSMakeRect(4.0, 2.0, ceil(ms.width), ceil(ms.height));
             view.frame = NSMakeRect(0.0, 0.0, ceil(ms.width) + 8.0, ceil(ms.height) + 4.0);
+            didPolish = YES;
         }
     } else if ([identifier isEqualToString:@"Patient"]) {
         NSButton *prevBtn = nil;
@@ -973,6 +978,7 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
             prevBtn.frame = NSMakeRect(2.0, 2.0, 28.0, 30.0);
             nextBtn.frame = NSMakeRect(38.0, 2.0, 28.0, 30.0);
             view.frame = NSMakeRect(0.0, 0.0, 68.0, 34.0);
+            didPolish = YES;
         }
     } else if ([identifier isEqualToString:@"Tools"]) {
         NSMatrix *iconMatrix = nil;
@@ -989,25 +995,32 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
         }
         if (iconMatrix) {
             [self detachConstraintsInView:view];
-            iconMatrix.cellSize = NSMakeSize(32.0, 26.0);
-            iconMatrix.intercellSpacing = NSMakeSize(6.0, 0.0);
+            BOOL compactRow = (iconMatrix.numberOfColumns > 6);
+            CGFloat padX = 8.0;
+            iconMatrix.autorecalculatesCellSize = NO;
+            iconMatrix.cellSize = NSMakeSize(compactRow ? 32.0 : 34.0, 26.0);
+            iconMatrix.intercellSpacing = NSMakeSize(compactRow ? 6.0 : 8.0, 0.0);
             [iconMatrix sizeToCells];
             CGFloat iconW = ceil(NSWidth(iconMatrix.frame));
-            CGFloat totalW = iconW + 4.0 + (roiPop ? 22.0 : 0.0);
+            CGFloat roiPopGap = 2.0;
+            CGFloat roiPopW = 18.0;
+            CGFloat totalW = padX + iconW + (roiPop ? (roiPopGap + roiPopW) : 0.0) + padX;
             CGFloat topY = radioMatrix ? 22.0 : 6.0;
-            iconMatrix.frame = NSMakeRect(2.0, topY, iconW, 26.0);
+            iconMatrix.frame = NSMakeRect(padX, topY, iconW, 26.0);
             if (roiPop) {
-                roiPop.frame = NSMakeRect(iconW + 6.0, topY + 3.0, 18.0, 20.0);
+                roiPop.frame = NSMakeRect(padX + iconW + roiPopGap, topY + 3.0, roiPopW, 20.0);
             }
             if (radioMatrix) {
-                radioMatrix.cellSize = NSMakeSize(96.0, 17.0);
-                radioMatrix.intercellSpacing = NSMakeSize(14.0, 0.0);
+                radioMatrix.autorecalculatesCellSize = NO;
+                radioMatrix.cellSize = NSMakeSize(102.0, 17.0);
+                radioMatrix.intercellSpacing = NSMakeSize(18.0, 0.0);
                 [radioMatrix sizeToCells];
                 CGFloat rw = ceil(NSWidth(radioMatrix.frame));
-                totalW = MAX(totalW, rw + 8.0);
+                totalW = MAX(totalW, rw + padX * 2.0);
                 radioMatrix.frame = NSMakeRect(round((totalW - rw) * 0.5), 1.0, rw, 17.0);
             }
             view.frame = NSMakeRect(0.0, 0.0, totalW, radioMatrix ? 50.0 : 38.0);
+            didPolish = YES;
         }
     } else if ([identifier isEqualToString:@"WLWW"]) {
         NSMutableArray<NSTextField *> *labels = [NSMutableArray array];
@@ -1038,6 +1051,7 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
                 pop.frame = NSMakeRect(60.0, rowY[i], 112.0, 15.0);
             }
             view.frame = NSMakeRect(0.0, 0.0, 174.0, 50.0);
+            didPolish = YES;
         }
     } else if ([identifier isEqualToString:@"Orientation"]) {
         NSMatrix *orientMatrix = nil;
@@ -1049,12 +1063,14 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
         }
         if (orientMatrix) {
             [self detachConstraintsInView:view];
+            orientMatrix.autorecalculatesCellSize = NO;
             orientMatrix.cellSize = NSMakeSize(32.0, 32.0);
             orientMatrix.intercellSpacing = NSMakeSize(8.0, 0.0);
             [orientMatrix sizeToCells];
             NSSize ms = orientMatrix.frame.size;
             orientMatrix.frame = NSMakeRect(4.0, 4.0, ceil(ms.width), ceil(ms.height));
             view.frame = NSMakeRect(0.0, 0.0, ceil(ms.width) + 8.0, ceil(ms.height) + 8.0);
+            didPolish = YES;
         }
     } else if ([identifier isEqualToString:@"Fusion"]) {
         NSButton *modeCheck = nil;
@@ -1080,6 +1096,7 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
             fields[1].alignment = NSTextAlignmentLeft;
             fields[1].frame = NSMakeRect(182.0, 5.0, 56.0, 13.0);
             view.frame = NSMakeRect(0.0, 0.0, 240.0, 44.0);
+            didPolish = YES;
         }
     } else if ([identifier isEqualToString:@"Speed"]) {
         NSButton *loopCheck = nil;
@@ -1097,8 +1114,11 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
             rateField.frame = NSMakeRect(64.0, 26.0, 68.0, 13.0);
             slider.frame = NSMakeRect(2.0, 4.0, 128.0, 16.0);
             view.frame = NSMakeRect(0.0, 0.0, 134.0, 44.0);
+            didPolish = YES;
         }
     }
+
+    return didPolish;
 }
 
 + (void)modernizeToolbarCustomView:(NSView *)view forIdentifier:(nullable NSString *)identifier
@@ -1106,8 +1126,20 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
     if (!view) return;
     [self modernizeViewSubtree:view forIdentifier:identifier];
     if (!objc_getAssociatedObject(view, &kHorosCustomViewModernizedKey)) {
-        [self polishSpacingForCustomView:view identifier:identifier];
+        if ([self polishSpacingForCustomView:view identifier:identifier]) {
+            objc_setAssociatedObject(view, &kHorosCustomViewPolishedSizeKey, [NSValue valueWithSize:view.frame.size], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
         objc_setAssociatedObject(view, &kHorosCustomViewModernizedKey, @(YES), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    } else {
+        // Restore polished size if AppKit's NSToolbar clamped the view back to its legacy XIB minSize/maxSize.
+        NSValue *polishedValue = objc_getAssociatedObject(view, &kHorosCustomViewPolishedSizeKey);
+        if (polishedValue) {
+            NSSize polishedSize = polishedValue.sizeValue;
+            if (fabs(NSWidth(view.frame) - polishedSize.width) > 0.5 ||
+                fabs(NSHeight(view.frame) - polishedSize.height) > 0.5) {
+                view.frame = NSMakeRect(NSMinX(view.frame), NSMinY(view.frame), polishedSize.width, polishedSize.height);
+            }
+        }
     }
 }
 
