@@ -65,6 +65,7 @@
 #import "AppController.h"
 #import "ToolbarPanel.h"
 #import "HorosUITheme.h"
+#import "HorosLucideIcons.h"
 #import "HorosHangingProtocols.h"
 #import "HorosViewerMode.h"
 #import "ThumbnailsListPanel.h"
@@ -13070,7 +13071,6 @@ static float oldsetww, oldsetwl;
                         
                         @try
                         {
-                            if (data)
                                 array = [NSUnarchiver unarchiveObjectWithData: data];
                             else
                                 array = [NSUnarchiver unarchiveObjectWithFile: str];
@@ -13099,7 +13099,6 @@ static float oldsetww, oldsetwl;
                                         }
                                     }
                                 }
-                            }
                             
                             for( ROI *r in array)
                                 [imageView roiSet: r];
@@ -13351,6 +13350,12 @@ static float oldsetww, oldsetwl;
         default:;
     }
     
+    if (![[HorosUITheme sharedTheme] useLegacyToolbarIcons]) {
+        NSImage *lucide = [HorosLucideIcons iconForHorosIdentifier:filename size:16.0];
+        if (lucide) {
+            return lucide;
+        }
+    }
     return [NSImage imageNamed: filename];
 }
 

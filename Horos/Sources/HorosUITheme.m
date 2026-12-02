@@ -15,6 +15,9 @@
  ============================================================================*/
 
 #import "HorosUITheme.h"
+#import "HorosLucideIcons.h"
+#import "HorosModernControls.h"
+#import "HorosModernToolbar.h"
 #import <objc/runtime.h>
 
 NSString * const HorosUIAppearanceModeDefaultsKey = @"HorosUIAppearanceMode";
@@ -43,12 +46,6 @@ static BOOL HorosIsSpecialOverlayWindow(NSWindow *window)
     return NO;
 }
 
-static BOOL HorosIsToolbarPanelWindow(NSWindow *window)
-{
-    if (!window) return NO;
-    return [NSStringFromClass([window class]) isEqualToString:@"ToolBarNSWindow"];
-}
-
 static BOOL HorosShouldSkipViewSubtree(NSView *view)
 {
     if (!view) return YES;
@@ -65,7 +62,10 @@ static BOOL HorosShouldSkipViewSubtree(NSView *view)
         [className isEqualToString:@"OpacityTransferView"] ||
         [className isEqualToString:@"HistoView"] ||
         [className isEqualToString:@"WebView"] ||
-        [className isEqualToString:@"WKWebView"]) {
+        [className isEqualToString:@"WKWebView"] ||
+        [className isEqualToString:@"HorosModernToolbarView"] ||
+        [className isEqualToString:@"HorosToolbarIconButton"] ||
+        [className isEqualToString:@"HorosToolbarCustomItemSlot"]) {
         return YES;
     }
     return NO;
@@ -209,9 +209,15 @@ static void HorosApplyRoundedRectBorderShapeIfAvailable(id control)
 - (void)handleWindowDidUpdate:(NSNotification *)note
 {
     NSWindow *window = note.object;
-    if ([window isKindOfClass:[NSWindow class]] &&
-        !objc_getAssociatedObject(window, &kHorosWindowStyledKey)) {
-        [HorosUITheme applyToWindow:window];
+    if ([window isKindOfClass:[NSWindow class]]) {
+        if (!objc_getAssociatedObject(window, &kHorosWindowStyledKey)) {
+            [HorosUITheme applyToWindow:window];
+        } else if (window.toolbar != nil &&
+                   window.toolbar.isVisible &&
+                   !HorosIsSpecialOverlayWindow(window) &&
+                   ![HorosModernToolbarHost hostForWindow:window]) {
+            [HorosModernToolbarHost installOnWindow:window];
+        }
     }
 }
 
@@ -246,6 +252,7 @@ static void HorosApplyRoundedRectBorderShapeIfAvailable(id control)
 
 + (void)refreshAllToolbarIcons
 {
+    BOOL useLegacy = [[self sharedTheme] useLegacyToolbarIcons];
     for (NSWindow *window in [NSApp windows]) {
         NSToolbar *toolbar = window.toolbar;
         if (!toolbar) continue;
@@ -253,6 +260,7 @@ static void HorosApplyRoundedRectBorderShapeIfAvailable(id control)
             [self styleToolbarItem:item];
         }
     }
+    [HorosModernToolbarHost refreshAllHostsWithLegacyIcons:useLegacy];
 }
 
 + (void)applyToWindow:(NSWindow *)window
@@ -268,32 +276,14 @@ static void HorosApplyRoundedRectBorderShapeIfAvailable(id control)
         window.styleMask &= ~NSWindowStyleMaskTexturedBackground;
     }
 
-    // Apply sleek unified compact toolbar chrome only when all custom toolbar views fit
-    // comfortably in a single compact row (<= 30pt); preserve expanded height for windows
-    // with tall stacked medical toolbar widgets (e.g. WL/WW, Tools, Blending, ToolBarNSWindow).
+    // Replace macOS 27's Liquid Glass rounded-capsule NSToolbar visually with our flat,
+    // zero-background HorosModernToolbarHost (backed by window.toolbar for full delegate,
+    // customization, and plugin compatibility).
     if (window.toolbar != nil) {
-        BOOL hasTallCustomView = HorosIsToolbarPanelWindow(window);
-        if (!hasTallCustomView) {
-            for (NSToolbarItem *item in window.toolbar.items) {
-                if (item.view && NSHeight(item.view.frame) > 30.0) {
-                    hasTallCustomView = YES;
-                    break;
-                }
-            }
-        }
-
-        if (hasTallCustomView) {
-            window.toolbarStyle = NSWindowToolbarStyleExpanded;
-            window.titlebarSeparatorStyle = NSTitlebarSeparatorStyleLine;
-        } else if (window.toolbarStyle == NSWindowToolbarStyleAutomatic ||
-                   window.toolbarStyle == NSWindowToolbarStyleExpanded) {
-            window.toolbarStyle = NSWindowToolbarStyleUnifiedCompact;
-            window.titlebarSeparatorStyle = NSTitlebarSeparatorStyleLine;
-        }
-
         for (NSToolbarItem *item in window.toolbar.items) {
             [self styleToolbarItem:item];
         }
+        [HorosModernToolbarHost installOnWindow:window];
     } else if ((window.styleMask & NSWindowStyleMaskTitled) != 0 &&
                ![window isKindOfClass:[NSPanel class]]) {
         window.titlebarSeparatorStyle = NSTitlebarSeparatorStyleLine;
@@ -612,6 +602,12 @@ static void HorosApplyRoundedRectBorderShapeIfAvailable(id control)
         return nil;
     }
 
+    // Prefer authentic Lucide vector icons first
+    NSImage *lucide = [HorosLucideIcons iconForHorosIdentifier:name size:18.0];
+    if (lucide) {
+        return lucide;
+    }
+
     NSString *symbolName = [[self toolbarSymbolMap] objectForKey:name];
     if (!symbolName) {
         return nil;
@@ -623,9 +619,9 @@ static void HorosApplyRoundedRectBorderShapeIfAvailable(id control)
 {
     if (!item) return;
 
-    // Style custom views inside toolbar items (e.g., search field, filter popups, segmented controls).
+    // Style custom views inside toolbar items with our flat, borderless modern controls.
     if (item.view != nil) {
-        [self applyToViewHierarchy:item.view];
+        [HorosModernControls modernizeToolbarCustomView:item.view forIdentifier:item.itemIdentifier];
         return;
     }
 
@@ -733,7 +729,7 @@ static void HorosApplyRoundedRectBorderShapeIfAvailable(id control)
 
     [submenu addItem:[NSMenuItem separatorItem]];
 
-    NSMenuItem *modernIconsItem = [[[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Modern Toolbar Symbols", nil)
+    NSMenuItem *modernIconsItem = [[[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Modern Lucide Icons", nil)
                                                               action:@selector(toggleModernToolbarIcons:)
                                                        keyEquivalent:@""] autorelease];
     modernIconsItem.target = theme;

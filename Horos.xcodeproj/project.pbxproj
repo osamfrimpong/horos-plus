@@ -1892,6 +1892,13 @@
 		BF4108EB0B126C7800AAC648 /* DarkBox.m in Sources */ = {isa = PBXBuildFile; fileRef = BF4108E70B126C7800AAC648 /* DarkBox.m */; };
 		D4E5F6A12612020000000001 /* HorosUITheme.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000003 /* HorosUITheme.h */; };
 		D4E5F6A12612020000000002 /* HorosUITheme.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000004 /* HorosUITheme.m */; };
+		D4E5F6A12612020000000101 /* HorosLucideIconData.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000201 /* HorosLucideIconData.h */; };
+		D4E5F6A12612020000000102 /* HorosLucideIcons.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000202 /* HorosLucideIcons.h */; };
+		D4E5F6A12612020000000103 /* HorosLucideIcons.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000203 /* HorosLucideIcons.m */; };
+		D4E5F6A12612020000000104 /* HorosModernControls.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000204 /* HorosModernControls.h */; };
+		D4E5F6A12612020000000105 /* HorosModernControls.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000205 /* HorosModernControls.m */; };
+		D4E5F6A12612020000000106 /* HorosModernToolbar.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000206 /* HorosModernToolbar.h */; };
+		D4E5F6A12612020000000107 /* HorosModernToolbar.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000207 /* HorosModernToolbar.m */; };
 		D4E5F6A1261202000000000B /* HorosHangingProtocols.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A1261202000000000A /* HorosHangingProtocols.h */; };
 		D4E5F6A1261202000000000D /* HorosHangingProtocols.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A1261202000000000C /* HorosHangingProtocols.m */; };
 		D4E5F6A1261202000000000F /* HorosViewerMode.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A1261202000000000E /* HorosViewerMode.h */; };
@@ -4482,6 +4489,13 @@
 		BF4108E70B126C7800AAC648 /* DarkBox.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = DarkBox.m; sourceTree = "<group>"; };
 		D4E5F6A12612020000000003 /* HorosUITheme.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosUITheme.h; sourceTree = "<group>"; };
 		D4E5F6A12612020000000004 /* HorosUITheme.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosUITheme.m; sourceTree = "<group>"; };
+		D4E5F6A12612020000000201 /* HorosLucideIconData.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosLucideIconData.h; sourceTree = "<group>"; };
+		D4E5F6A12612020000000202 /* HorosLucideIcons.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosLucideIcons.h; sourceTree = "<group>"; };
+		D4E5F6A12612020000000203 /* HorosLucideIcons.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosLucideIcons.m; sourceTree = "<group>"; };
+		D4E5F6A12612020000000204 /* HorosModernControls.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosModernControls.h; sourceTree = "<group>"; };
+		D4E5F6A12612020000000205 /* HorosModernControls.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosModernControls.m; sourceTree = "<group>"; };
+		D4E5F6A12612020000000206 /* HorosModernToolbar.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosModernToolbar.h; sourceTree = "<group>"; };
+		D4E5F6A12612020000000207 /* HorosModernToolbar.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosModernToolbar.m; sourceTree = "<group>"; };
 		D4E5F6A1261202000000000A /* HorosHangingProtocols.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosHangingProtocols.h; sourceTree = "<group>"; };
 		D4E5F6A1261202000000000C /* HorosHangingProtocols.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosHangingProtocols.m; sourceTree = "<group>"; };
 		D4E5F6A1261202000000000E /* HorosViewerMode.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosViewerMode.h; sourceTree = "<group>"; };
@@ -7156,6 +7170,13 @@
 				BF4108E70B126C7800AAC648 /* DarkBox.m */,
 				D4E5F6A12612020000000003 /* HorosUITheme.h */,
 				D4E5F6A12612020000000004 /* HorosUITheme.m */,
+				D4E5F6A12612020000000201 /* HorosLucideIconData.h */,
+				D4E5F6A12612020000000202 /* HorosLucideIcons.h */,
+				D4E5F6A12612020000000203 /* HorosLucideIcons.m */,
+				D4E5F6A12612020000000204 /* HorosModernControls.h */,
+				D4E5F6A12612020000000205 /* HorosModernControls.m */,
+				D4E5F6A12612020000000206 /* HorosModernToolbar.h */,
+				D4E5F6A12612020000000207 /* HorosModernToolbar.m */,
 				D4E5F6A1261202000000000A /* HorosHangingProtocols.h */,
 				D4E5F6A1261202000000000C /* HorosHangingProtocols.m */,
 				D4E5F6A1261202000000000E /* HorosViewerMode.h */,
@@ -9664,6 +9685,10 @@
 				CE6692DA0AF545F90073D923 /* printView.h in Headers */,
 				BF4108EA0B126C7800AAC648 /* DarkBox.h in Headers */,
 				D4E5F6A12612020000000001 /* HorosUITheme.h in Headers */,
+				D4E5F6A12612020000000101 /* HorosLucideIconData.h in Headers */,
+				D4E5F6A12612020000000102 /* HorosLucideIcons.h in Headers */,
+				D4E5F6A12612020000000104 /* HorosModernControls.h in Headers */,
+				D4E5F6A12612020000000106 /* HorosModernToolbar.h in Headers */,
 				D4E5F6A1261202000000000B /* HorosHangingProtocols.h in Headers */,
 				D4E5F6A1261202000000000F /* HorosViewerMode.h in Headers */,
 				D4E5F6A12612020000000013 /* HorosQuickOpenAndExport.h in Headers */,
@@ -11366,6 +11391,9 @@
 				CE6692DB0AF545F90073D923 /* printView.m in Sources */,
 				BF4108EB0B126C7800AAC648 /* DarkBox.m in Sources */,
 				D4E5F6A12612020000000002 /* HorosUITheme.m in Sources */,
+				D4E5F6A12612020000000103 /* HorosLucideIcons.m in Sources */,
+				D4E5F6A12612020000000105 /* HorosModernControls.m in Sources */,
+				D4E5F6A12612020000000107 /* HorosModernToolbar.m in Sources */,
 				D4E5F6A1261202000000000D /* HorosHangingProtocols.m in Sources */,
 				D4E5F6A12612020000000011 /* HorosViewerMode.m in Sources */,
 				D4E5F6A12612020000000015 /* HorosQuickOpenAndExport.m in Sources */,

@@ -43,6 +43,7 @@
 #import "N2Debug.h"
 #import "Notifications.h"
 #import "HorosUITheme.h"
+#import "HorosModernToolbar.h"
 
 extern BOOL USETOOLBARPANEL;
 
@@ -146,6 +147,7 @@ static int fixedHeight = 100;
     
     [super close];
     
+    [HorosModernToolbarHost removeFromWindow:self.window];
     self.window.toolbar = nil;
 }
 

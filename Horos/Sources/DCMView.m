@@ -12870,4 +12870,1092 @@ NSInteger studyCompare(ViewerController *v1, ViewerController *v2, void *context
     
     [self mouseMoved: theEvent];
     
-... [truncated for diff preview]
+    [self deleteLens];
+#ifdef new_loupe
+    [self hideLoupe];
+#endif
+    mouseXPos = 0;
+    mouseYPos = 0;
+
+    cursorSet = NO;
+}
+
+-(void)cursorUpdate:(NSEvent *)theEvent
+{
+    [self flagsChanged: theEvent];
+    [cursor set];
+    cursorSet = YES;
+}
+
+- (void) checkCursor
+{
+    if(cursorSet == YES && [[self window] isKeyWindow] == YES)
+    {
+        [cursor set];
+    }
+}
+
+-(void) setCursorForView: (ToolMode) tool
+{
+    NSCursor	*c;
+
+    if( [self roiTool:tool])
+    {
+        c = [NSCursor crossCursor];
+        //		else c = [NSCursor crosshairCursor];		//crossCursor
+    }
+    else if (tool == tTranslate)
+        c = [NSCursor openHandCursor];
+    else if (tool == tRotate)
+        c = [NSCursor rotateCursor];
+    else if (tool == tZoom)
+        c = [NSCursor zoomCursor];
+    else if (tool == tWL)
+        c = [NSCursor contrastCursor];
+    else if (tool == tNext)
+        c = [NSCursor stackCursor];
+    else if (tool == tText)
+        c = [NSCursor IBeamCursor];
+    else if (tool == t3DRotate)
+        c = [NSCursor crosshairCursor];
+    else if (tool == tCross)
+        c = [NSCursor crosshairCursor];
+    else if (tool == tRepulsor)
+        c = [NSCursor crosshairCursor];
+    else if (tool == tROISelector)
+        c = [NSCursor crosshairCursor];
+    else if (tool == tCamera3D)
+        c = [NSCursor rotate3DCameraCursor];
+    else
+        c = [NSCursor arrowCursor];
+
+    if( c != cursor)
+    {
+        [cursor release];
+        cursor = [c retain];
+    }
+}
+
+/*
+ *  Formula K(SUV)=K(Bq/cc)*(Wt(kg)/Dose(Bq)*1000 cc/kg
+ *
+ *  Where: K(Bq/cc) = is a pixel value calibrated to Bq/cc and decay corrected to scan start time
+ *		 Dose = the injected dose in Bq at injection time (This value is decay corrected to scan start time. The injection time must be part of the dataset.)
+ *		 Wt = patient weight in kg
+ *		 1000=the number of cc/kg for water (an approximate conversion of patient weight to distribution volume)
+ */
+
+- (float) getBlendedSUV
+{
+    if( [blendingView.curDCM SUVConverted]) return blendingPixelMouseValue;
+
+    if( [[blendingView.curDCM units] isEqualToString:@"CNTS"]) return blendingPixelMouseValue * [blendingView.curDCM philipsFactor];
+    return blendingPixelMouseValue * [blendingView.curDCM patientsWeight] * 1000. / ([blendingView.curDCM radionuclideTotalDoseCorrected] * [self.curDCM decayFactor]);
+}
+
+- (float)getSUV
+{
+    if( self.curDCM.SUVConverted) return pixelMouseValue;
+
+    if( [self.curDCM.units isEqualToString:@"CNTS"]) return pixelMouseValue * self.curDCM.philipsFactor;
+    else return pixelMouseValue * self.curDCM.patientsWeight * 1000.0f / (self.curDCM.radionuclideTotalDoseCorrected * [self.curDCM decayFactor]);
+}
+
+
++ (void)setPluginOverridesMouse: (BOOL)override { // is deprecated in @interface
+    pluginOverridesMouse = override;
+}
+
+- (IBAction) realSize:(id)sender
+{
+    if( self.curDCM.pixelSpacingX == 0 || self.curDCM.pixelSpacingY == 0)
+    {
+        NSRunCriticalAlertPanel(NSLocalizedString(@"Actual Size Error",nil), NSLocalizedString(@"This image is not calibrated.",nil) , NSLocalizedString( @"OK",nil), nil, nil);
+    }
+    else
+    {
+        CGSize f = CGDisplayScreenSize( [[[[[self window] screen] deviceDescription] valueForKey: @"NSScreenNumber"] intValue]);
+        CGRect r = CGDisplayBounds( [[[[[self window] screen] deviceDescription] valueForKey: @"NSScreenNumber"] intValue]);
+
+        if( f.width != 0 && f.height != 0)
+        {
+            NSLog( @"screen pixel ratio: %f", fabs( (f.width/r.size.width) - (f.height/r.size.height)));
+            if( fabs( (f.width/r.size.width) - (f.height/r.size.height)) < 0.01)
+            {
+                [self setScaleValue: self.curDCM.pixelSpacingX / (f.width/r.size.width)];
+            }
+            else
+            {
+                NSRunCriticalAlertPanel(NSLocalizedString(@"Actual Size Error",nil), NSLocalizedString(@"Displayed pixels are non-squared pixel. Images cannot be displayed at actual size.",nil) , NSLocalizedString( @"OK",nil), nil, nil);
+            }
+        }
+        else
+            NSRunCriticalAlertPanel(NSLocalizedString(@"Actual Size Error",nil), NSLocalizedString(@"This screen doesn't support this function.",nil) , NSLocalizedString( @"OK",nil), nil, nil);
+    }
+}
+
+- (IBAction)actualSize:(id)sender
+{
+    [self setOriginX: 0 Y: 0];
+    self.rotation = 0.0f;
+    self.scaleValue = 1.0f;
+
+    if( [self is2DViewer] == YES)
+    {
+        if( [[self window] isMainWindow])
+            [[self windowController] propagateSettings];
+    }
+}
+
+- (IBAction)scaleToFit:(id)sender
+{
+    [self setOriginX: 0 Y: 0];
+    self.rotation = 0.0f;
+    [self scaleToFit];
+
+    if( [self is2DViewer] == YES)
+    {
+        if( [[self window] isMainWindow])
+            [[self windowController] propagateSettings];
+    }
+}
+
+//Database links
+- (DicomImage *)imageObj
+{
+    //	if( stringID == nil || [stringID isEqualToString: @"previewDatabase"])  <- this will break the DICOM export function: no sourceFilePath in DICOMExport
+    {
+#ifdef NDEBUG
+#else
+        if( [NSThread isMainThread] == NO)
+            NSLog( @"******************* warning this object should be used only on the main thread. Create your own Context !");
+#endif
+        if( curImage >= 0 && curImage < dcmFilesList.count)
+            return [dcmFilesList objectAtIndex: curImage];
+
+        else if( [dcmPixList indexOfObject: self.curDCM] != NSNotFound && dcmFilesList.count == dcmPixList.count)
+            return [dcmFilesList objectAtIndex: [dcmPixList indexOfObject: self.curDCM]];
+
+        else
+            return [self.curDCM imageObj];
+    }
+
+    return nil;
+}
+
+- (DicomSeries *)seriesObj
+{
+    //	if( stringID == nil || [stringID isEqualToString:@"previewDatabase"]) <- this will break the DICOM export function: no sourceFilePath in DICOMExport
+    {
+#ifdef NDEBUG
+#else
+        if( [NSThread isMainThread] == NO)
+            NSLog( @"******************* warning this object should be used only on the main thread. Create your own Context !");
+#endif
+        if( curImage >= 0 && curImage < dcmFilesList.count)
+            return [[dcmFilesList objectAtIndex: curImage] valueForKey: @"series"];
+        else if( [dcmPixList indexOfObject: self.curDCM] != NSNotFound)
+            return [[dcmFilesList objectAtIndex: [dcmPixList indexOfObject: self.curDCM]] valueForKey: @"series"];
+        else return [self.curDCM seriesObj];
+    }
+
+    return nil;
+}
+
+- (DicomStudy *)studyObj
+{
+    //	if( stringID == nil || [stringID isEqualToString:@"previewDatabase"]) <- this will break the DICOM export function: no sourceFilePath in DICOMExport
+    {
+#ifdef NDEBUG
+#else
+        if( [NSThread isMainThread] == NO)
+            NSLog( @"******************* warning this object should be used only on the main thread. Create your own Context !");
+#endif
+        if( curImage >= 0 && curImage < dcmFilesList.count)
+            return [[dcmFilesList objectAtIndex: curImage] valueForKeyPath: @"series.study"];
+        else if( [dcmPixList indexOfObject: self.curDCM] != NSNotFound)
+            return [[dcmFilesList objectAtIndex: [dcmPixList indexOfObject: self.curDCM]] valueForKeyPath: @"series.study"];
+        else return [self.curDCM studyObj];
+    }
+
+    return nil;
+}
+
+- (void) updatePresentationStateFromSeriesOnlyImageLevel: (BOOL) onlyImage
+{
+    return [self updatePresentationStateFromSeriesOnlyImageLevel: onlyImage scale: firstTimeDisplay offset: [self is2DViewer]];
+}
+
+- (void) updatePresentationStateFromSeriesOnlyImageLevel: (BOOL) onlyImage scale: (BOOL) scale offset: (BOOL) offset
+{
+    NSManagedObject *series = self.seriesObj;
+    NSManagedObject *image = self.imageObj;
+
+    if( series)
+    {
+        if( [image valueForKey:@"xFlipped"])
+            self.xFlipped = [[image valueForKey:@"xFlipped"] boolValue];
+        else if( !onlyImage)
+            self.xFlipped = [[series valueForKey:@"xFlipped"] boolValue];
+        else
+            self.xFlipped = NO;
+
+        if( [image valueForKey:@"yFlipped"])
+            self.yFlipped = [[image valueForKey:@"yFlipped"] boolValue];
+        else if( !onlyImage)
+            self.yFlipped = [[series valueForKey:@"yFlipped"] boolValue];
+        else
+            self.yFlipped = NO;
+
+        if( [stringID isEqualToString:@"previewDatabase"] == NO)
+        {
+            if((scale && [[NSUserDefaults standardUserDefaults] boolForKey:@"AlwaysScaleToFit"] == NO) || COPYSETTINGSINSERIES == NO)
+            {
+                if( [image valueForKey:@"scale"])
+                {
+                    if( [[image valueForKey:@"scale"] floatValue] != 0)
+                        [self setScaleValue: [[image valueForKey:@"scale"] floatValue]];
+                    else
+                        [self scaleToFit];
+                }
+                else if( !onlyImage)
+                {
+                    if( [series valueForKey:@"scale"])
+                    {
+                        if( [[series valueForKey:@"scale"] floatValue] != 0)
+                        {
+                            if( [[series valueForKey:@"displayStyle"] intValue] == 3)
+                                [self setScaleValue: [[series valueForKey:@"scale"] floatValue] * sqrt( [self frame].size.height * [self frame].size.width)];
+                            else if( [[series valueForKey:@"displayStyle"] intValue] == 2)
+                                [self setScaleValue: [[series valueForKey:@"scale"] floatValue] * [self frame].size.width];
+                            else
+                                [self setScaleValue: [[series valueForKey:@"scale"] floatValue]];
+                        }
+                        else
+                            [self scaleToFit];
+                    }
+                    else
+                        [self scaleToFit];
+                }
+                else
+                    [self scaleToFit];
+            }
+            else
+                [self scaleToFit];
+        }
+        else
+            [self scaleToFit];
+
+        if( [image valueForKey:@"rotationAngle"])
+            [self setRotation: [[image valueForKey:@"rotationAngle"] floatValue]];
+        else if( !onlyImage)
+            [self setRotation:  [[series valueForKey:@"rotationAngle"] floatValue]];
+        else
+            [self setRotation: 0];
+
+        if( [stringID isEqualToString:@"previewDatabase"] == NO)
+        {
+            if( (offset && [[NSUserDefaults standardUserDefaults] boolForKey:@"AlwaysScaleToFit"] == NO) || COPYSETTINGSINSERIES == NO)
+            {
+                NSPoint o = NSMakePoint( HUGE_VALF, HUGE_VALF);
+
+                if( [image valueForKey:@"xOffset"])  o.x = [[image valueForKey:@"xOffset"] floatValue];
+                else if( !onlyImage) o.x = [[series valueForKey:@"xOffset"] floatValue];
+
+                if( [image valueForKey:@"yOffset"])  o.y = [[image valueForKey:@"yOffset"] floatValue];
+                else if( !onlyImage) o.y = [[series valueForKey:@"yOffset"] floatValue];
+
+                if( o.x != HUGE_VALF && o.y != HUGE_VALF)
+                    [self setOrigin: o];
+            }
+        }
+
+        float ww = 0, wl = 0;
+
+        if( [image valueForKey:@"windowWidth"]) ww = [[image valueForKey:@"windowWidth"] floatValue];
+        else if( !onlyImage && [series valueForKey:@"windowWidth"]) ww = [[series valueForKey:@"windowWidth"] floatValue];
+        else if( ![self is2DViewer])
+            ww = curWW;
+
+        if( [image valueForKey:@"windowLevel"]) wl = [[image valueForKey:@"windowLevel"] floatValue];
+        else if( !onlyImage && [series valueForKey:@"windowLevel"]) wl= [[series valueForKey:@"windowLevel"] floatValue];
+        else if( ![self is2DViewer])
+            wl = curWL;
+
+        if( ww == 0)
+        {
+            if( (curImage >= 0) || COPYSETTINGSINSERIES == NO || [self is2DViewer] == NO)
+            {
+                ww = self.curDCM.savedWW;
+                wl = self.curDCM.savedWL;
+            }
+            else
+            {
+                ww = [[dcmPixList objectAtIndex: [dcmPixList count]/2] savedWW];
+                wl = [[dcmPixList objectAtIndex: [dcmPixList count]/2] savedWL];
+            }
+        }
+
+        if( ww != 0 || wl != 0)
+        {
+            if( ww != 0.0)
+            {
+                if( [[[dcmFilesList objectAtIndex: curImage] valueForKey:@"modality"] isEqualToString:@"PT"] || ([[NSUserDefaults standardUserDefaults] boolForKey:@"mouseWindowingNM"] == YES && [[[dcmFilesList objectAtIndex: curImage] valueForKey:@"modality"] isEqualToString:@"NM"]))
+                {
+                    float from, to;
+
+                    switch( [[NSUserDefaults standardUserDefaults] integerForKey:@"DEFAULTPETWLWW"])
+                    {
+                        case 0:
+                            if( self.curDCM.SUVConverted == NO)
+                            {
+                                curWW = ww;
+                                curWL = wl;
+                            }
+                            else
+                            {
+                                if( [self is2DViewer] == YES)
+                                {
+                                    curWW = ww * [[self windowController] factorPET2SUV];
+                                    curWL = wl * [[self windowController] factorPET2SUV];
+                                }
+                            }
+                            break;
+
+                        case 1:
+                            from = self.curDCM.maxValueOfSeries * [[NSUserDefaults standardUserDefaults] floatForKey:@"PETWLWWFROM"] / 100.;
+                            to = self.curDCM.maxValueOfSeries * [[NSUserDefaults standardUserDefaults] floatForKey:@"PETWLWWTO"] / 100.;
+
+                            if( to - from != 0)
+                            {
+                                curWW = to - from;
+                                curWL = from + (curWW/2.);
+                            }
+                            break;
+
+                        case 2:
+                            if( self.curDCM.SUVConverted)
+                            {
+                                from = [[NSUserDefaults standardUserDefaults] floatForKey:@"PETWLWWFROMSUV"];
+                                to = [[NSUserDefaults standardUserDefaults] floatForKey:@"PETWLWWTOSUV"];
+
+                                if( to - from != 0)
+                                {
+                                    curWW = to - from;
+                                    curWL = from + (curWW/2.);
+                                }
+                            }
+                            else
+                            {
+                                curWW = ww;
+                                curWL = wl;
+                            }
+                            break;
+                    }
+                }
+                else
+                {
+                    curWW = ww;
+                    curWL = wl;
+                }
+
+                [self setWLWW:curWL :curWW];
+            }
+        }
+        else if( onlyImage == NO)
+        {
+            if( [[[dcmFilesList objectAtIndex: curImage] valueForKey:@"modality"] isEqualToString:@"PT"] || ([[NSUserDefaults standardUserDefaults] boolForKey:@"mouseWindowingNM"] == YES && [[[dcmFilesList objectAtIndex: curImage] valueForKey:@"modality"] isEqualToString:@"NM"]))
+            {
+                float from, to;
+
+                curWW = ww;
+                curWL = wl;
+
+                switch( [[NSUserDefaults standardUserDefaults] integerForKey:@"DEFAULTPETWLWW"])
+                {
+                    case 0:
+                        // Do nothing
+                        break;
+
+                    case 1:
+                        from = self.curDCM.maxValueOfSeries * [[NSUserDefaults standardUserDefaults] floatForKey:@"PETWLWWFROM"] / 100.;
+                        to = self.curDCM.maxValueOfSeries * [[NSUserDefaults standardUserDefaults] floatForKey:@"PETWLWWTO"] / 100.;
+
+                        curWW = to - from;
+                        curWL = from + (curWW/2.);
+                        break;
+
+                    case 2:
+                        if( self.curDCM.SUVConverted)
+                        {
+                            from = [[NSUserDefaults standardUserDefaults] floatForKey:@"PETWLWWFROMSUV"];
+                            to = [[NSUserDefaults standardUserDefaults] floatForKey:@"PETWLWWTOSUV"];
+
+                            curWW = to - from;
+                            curWL = from + (curWW/2.);
+                        }
+                        else
+                        {
+                            curWW = ww;
+                            curWL = wl;
+                        }
+                        break;
+                }
+
+                [self setWLWW:curWL :curWW];
+            }
+        }
+    }
+}
+
+- (void) updatePresentationStateFromSeries
+{
+    [self updatePresentationStateFromSeriesOnlyImageLevel: NO];
+}
+
+//resize Window to a scale of Image Size
+-(void)resizeWindowToScale:(float)resizeScale
+{
+    NSRect frame =  [self frame];
+    float curImageWidth = self.curDCM.pwidth * resizeScale;
+    float curImageHeight = self.curDCM.pheight* resizeScale;
+    float frameWidth = frame.size.width;
+    float frameHeight = frame.size.height;
+    NSWindow *window = [self window];
+    NSRect windowFrame = [window frame];
+    float newWidth = windowFrame.size.width - (frameWidth - curImageWidth) * _imageColumns;
+    float newHeight = windowFrame.size.height - (frameHeight - curImageHeight) * _imageRows;
+    NSPoint center;
+    center.x = windowFrame.origin.x + windowFrame.size.width/2.0;
+    center.y = windowFrame.origin.y + windowFrame.size.height/2.0;
+
+    NSArray *screens = [NSScreen screens];
+
+    for(NSScreen* loopItem in screens)
+    {
+        if( NSPointInRect( center, [loopItem frame]))
+        {
+            NSRect screenFrame = [AppController usefullRectForScreen: loopItem];
+
+            if( newHeight > screenFrame.size.height) newHeight = screenFrame.size.height;
+            if( newWidth > screenFrame.size.width) newWidth = screenFrame.size.width;
+
+            if( center.y + newHeight/2.0 > screenFrame.size.height)
+            {
+                center.y = screenFrame.size.height/2.0;
+            }
+        }
+    }
+
+    windowFrame.size.height = newHeight;
+    windowFrame.size.width = newWidth;
+
+    //keep window centered
+    windowFrame.origin.y = center.y - newHeight/2.0;
+    windowFrame.origin.x = center.x - newWidth/2.0;
+
+    if( [self is2DViewer])
+        [[self windowController] setWindowFrame: windowFrame];
+    else
+        [window setFrame:windowFrame display:YES];
+    [self setNeedsDisplay:YES];
+}
+
+- (IBAction)resizeWindow:(id)sender
+{
+    if([[self windowController] FullScreenON] == FALSE)
+    {
+        float resizeScale = 1.0;
+        float curImageWidth = self.curDCM.pwidth;
+        float curImageHeight = self.curDCM.pheight;
+        float widthRatio =  320.0 / curImageWidth ;
+        float heightRatio =  320.0 / curImageHeight;
+        switch ([sender tag]) {
+            case 0: resizeScale = 0.25; // 25%
+                break;
+            case 1: resizeScale = 0.5;  //50%
+                break;
+            case 2: resizeScale = 1.0; //Actual Size 100%
+                break;
+            case 3: resizeScale = 2.0; // 200%
+                break;
+            case 4: resizeScale = 3.0; //300%
+                break;
+            case 5: // iPod Video
+                resizeScale = (widthRatio <= heightRatio) ? widthRatio : heightRatio;
+                break;
+        }
+        [self resizeWindowToScale:resizeScale];
+    }
+}
+
+- (void)subDrawRect: (NSRect)aRect   // Subclassable, default does nothing.
+{
+    return;
+}
+
+- (void)drawRectAnyway:(NSRect)aRect // Subclassable, default does nothing.
+{
+    return;
+}
+
+#pragma mark-  PET  Tables
++ (unsigned char*) PETredTable
+{
+    return PETredTable;
+}
+
++ (unsigned char*) PETgreenTable
+{
+    return PETgreenTable;
+}
+
++ (unsigned char*) PETblueTable
+{
+    return PETblueTable;
+}
+
+#pragma mark-  Drag and Drop
+
+static NSString * const O2PasteboardTypeEventModifierFlags = @"com.opensource.osirix.eventmodifierflags";
+
+- (void) startDrag:(NSTimer*)theTimer
+{
+    @try {
+        _dragInProgress = YES;
+        NSEvent *event = [theTimer userInfo];
+
+        NSImage *image = [self nsimage:(event.modifierFlags&NSShiftKeyMask)];
+
+        NSSize originalSize = [image size];
+        float ratio = originalSize.width / originalSize.height;
+        NSImage *thumbnail = [[[NSImage alloc] initWithSize: NSMakeSize(100, 100/ratio)] autorelease];
+        if( [thumbnail size].width > 0 && [thumbnail size].height > 0) {
+            [thumbnail lockFocus];
+            [image drawInRect: NSMakeRect(0, 0, 100, 100/ratio) fromRect: NSMakeRect(0, 0, originalSize.width, originalSize.height) operation: NSCompositeSourceOver fraction: 1.0];
+            [thumbnail unlockFocus];
+        }
+
+        NSPasteboardItem* pbi = [[[NSPasteboardItem alloc] init] autorelease];
+        for (NSString *pasteboardType in DCMView.PasteboardTypes)
+            if ([pasteboardType containsString:@"."])
+                [pbi setData:[NSData dataWithBytes:&self length:sizeof(DCMView *)] forType:pasteboardType];
+        [pbi setData:image.TIFFRepresentation forType:NSPasteboardTypeTIFF];
+        NSEventModifierFlags mf = event.modifierFlags;
+        [pbi setData:[NSData dataWithBytes:&mf length:sizeof(NSEventModifierFlags)] forType:O2PasteboardTypeEventModifierFlags];
+        [pbi setDataProvider:self forTypes:@[NSPasteboardTypeString, (NSString *)kPasteboardTypeFileURLPromise]];
+        [pbi setString:(id)kUTTypeImage forType:(id)kPasteboardTypeFilePromiseContent];
+
+        NSDraggingItem* di = [[[NSDraggingItem alloc] initWithPasteboardWriter:pbi] autorelease];
+        NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+        [di setDraggingFrame:NSMakeRect(p.x-thumbnail.size.width/2, p.y-thumbnail.size.height/2, thumbnail.size.width, thumbnail.size.height) contents:thumbnail];
+
+        NSDraggingSession* session = [self beginDraggingSessionWithItems:@[di] event:event source:self];
+        session.animatesToStartingPositionsOnCancelOrFail = YES;
+    }
+    @catch( NSException *localException) {
+        NSLog(@"Exception while dragging: %@", [localException description]);
+    }
+
+    _dragInProgress = NO;
+}
+
+- (NSDragOperation)draggingSession:(NSDraggingSession *)session sourceOperationMaskForDraggingContext:(NSDraggingContext)context {
+    return NSDragOperationGeneric;
+}
+
+- (void)pasteboard:(NSPasteboard *)pasteboard item:(NSPasteboardItem *)item provideDataForType:(NSString *)type {
+    if ([type isEqualToString:(id)kPasteboardTypeFileURLPromise]) {
+        PasteboardRef pboardRef = NULL;
+        PasteboardCreate((__bridge CFStringRef)[pasteboard name], &pboardRef);
+        if (!pboardRef)
+            return;
+
+        PasteboardSynchronize(pboardRef);
+
+        CFURLRef urlRef = NULL;
+        PasteboardCopyPasteLocation(pboardRef, &urlRef);
+
+        if (urlRef) {
+            NSString *description = self.dicomImage.series.name;
+            if (!description.length)
+                description = self.dicomImage.series.seriesDescription;
+
+            NSString *name = self.dicomImage.series.study.name;
+            if (description.length)
+                name = [name stringByAppendingFormat:@" - %@", description];
+
+            if (!name.length)
+                name = @"Horos";
+
+            NSURL *url = [(NSURL *)urlRef URLByAppendingPathComponent:[name stringByAppendingPathExtension:@"jpg"]];
+            size_t i = 0;
+            while ([url checkResourceIsReachableAndReturnError:NULL])
+                url = [(NSURL *)urlRef URLByAppendingPathComponent:[name stringByAppendingFormat:@" (%lu).jpg", ++i]];
+
+            NSEventModifierFlags mf; [[item dataForType:O2PasteboardTypeEventModifierFlags] getBytes:&mf];
+            NSImage *image = [self nsimage:(mf&NSShiftKeyMask)];
+
+            NSData *idata = [[NSBitmapImageRep imageRepWithData:image.TIFFRepresentation] representationUsingType:NSJPEGFileType properties:[NSDictionary dictionaryWithObject:[NSNumber numberWithFloat:0.9] forKey:NSImageCompressionFactor]];
+            [idata writeToURL:url atomically:YES];
+
+            [item setString:[url absoluteString] forType:type];
+
+            CFRelease(urlRef);
+        }
+
+        CFRelease(pboardRef);
+    }
+}
+
+- (void)deleteMouseDownTimer
+{
+    [_mouseDownTimer invalidate];
+    [_mouseDownTimer release];
+    _mouseDownTimer = nil;
+    _dragInProgress = NO;
+}
+
+//part of Dragging Source Protocol
+- (NSDragOperation)draggingSourceOperationMaskForLocal:(BOOL)isLocal{
+    return NSDragOperationEvery;
+}
+
+- (DicomImage *)dicomImage{
+    return [dcmFilesList objectAtIndex: curImage];
+}
+
+#pragma mark -
+#pragma mark Hot Keys
+
++(NSDictionary*) hotKeyModifiersDictionary
+{
+    return _hotKeyModifiersDictionary;
+}
+
++(NSDictionary*) hotKeyDictionary
+{
+    return _hotKeyDictionary;
+}
+
+//Hot key action
+-(BOOL)actionForHotKey:(NSString *)hotKey
+{
+    BOOL returnedVal = YES;
+
+    if ([hotKey length] > 0)
+    {
+        NSDictionary *userInfo = nil;
+        NSDictionary *wlwwDict = [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"WLWW3"];
+        NSArray *wwwlValues = [[wlwwDict allKeys] sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)];
+
+        NSDictionary *opacityDict = [[NSUserDefaults standardUserDefaults] dictionaryForKey: @"OPACITY"];
+        NSArray *opacityValues = [[opacityDict allKeys] sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)];
+
+        NSArray *wwwl = nil;
+        hotKey = [hotKey lowercaseString];
+
+        if( [[DCMView hotKeyDictionary] objectForKey:hotKey])
+        {
+            unichar key = [[[DCMView hotKeyDictionary] objectForKey:hotKey] intValue];
+
+            switch (key)
+            {
+                case DefaultWWWLHotKeyAction:
+                    [self setWLWW:[self.curDCM savedWL] :[self.curDCM savedWW]];	// default WW/WL
+                    break;
+
+                case FullDynamicWWWLHotKeyAction:
+                    [self setWLWW:0 :0];											// full dynamic WW/WL
+                    break;
+
+                case Preset1OpacityHotKeyAction:																	// 1 - 9 will be presets WW/WL
+                case Preset2OpacityHotKeyAction:
+                case Preset3OpacityHotKeyAction:
+                case Preset4OpacityHotKeyAction:
+                case Preset5OpacityHotKeyAction:
+                case Preset6OpacityHotKeyAction:
+                case Preset7OpacityHotKeyAction:
+                case Preset8OpacityHotKeyAction:
+                case Preset9OpacityHotKeyAction:
+                    if([opacityValues count] >= key-Preset1OpacityHotKeyAction)
+                    {
+                        // First is always linear
+                        int index = key-Preset1OpacityHotKeyAction-1;
+
+                        if( index < 0)
+                            [[self windowController] ApplyOpacityString: NSLocalizedString(@"Linear Table", nil)];
+                        else
+                            [[self windowController] ApplyOpacityString: [opacityValues objectAtIndex: index]];
+
+                        [[NSNotificationCenter defaultCenter] postNotificationName: OsirixUpdateOpacityMenuNotification object: [opacityValues objectAtIndex: index] userInfo: nil];
+                    }
+                    break;
+
+                case Preset1WWWLHotKeyAction:																	// 1 - 9 will be presets WW/WL
+                case Preset2WWWLHotKeyAction:
+                case Preset3WWWLHotKeyAction:
+                case Preset4WWWLHotKeyAction:
+                case Preset5WWWLHotKeyAction:
+                case Preset6WWWLHotKeyAction:
+                case Preset7WWWLHotKeyAction:
+                case Preset8WWWLHotKeyAction:
+                case Preset9WWWLHotKeyAction:
+                    if([wwwlValues count] > key-Preset1WWWLHotKeyAction)
+                    {
+                        wwwl = [wlwwDict objectForKey: [wwwlValues objectAtIndex: key-Preset1WWWLHotKeyAction]];
+                        [self setWLWW:[[wwwl objectAtIndex:0] floatValue] :[[wwwl objectAtIndex:1] floatValue]];
+
+                        if( [self is2DViewer] == YES) [[self windowController] setCurWLWWMenu: [wwwlValues objectAtIndex: key-Preset1WWWLHotKeyAction]];
+
+                        [[NSNotificationCenter defaultCenter] postNotificationName: OsirixUpdateWLWWMenuNotification object: [wwwlValues objectAtIndex: key-Preset1WWWLHotKeyAction] userInfo: nil];
+                    }
+                    break;
+
+                    // Flip
+                case FlipVerticalHotKeyAction: [self flipVertical:nil];
+                    break;
+
+                case  FlipHorizontalHotKeyAction: [self flipHorizontal:nil];
+                    break;
+
+                    // mouse functions
+                case WWWLToolHotKeyAction:
+                case MoveHotKeyAction:
+                case ZoomHotKeyAction:
+                case RotateHotKeyAction:
+                case ScrollHotKeyAction:
+                case LengthHotKeyAction:
+                case AngleHotKeyAction:
+                case RectangleHotKeyAction:
+                case OvalHotKeyAction:
+                case TextHotKeyAction:
+                case ArrowHotKeyAction:
+                case OpenPolygonHotKeyAction:
+                case ClosedPolygonHotKeyAction:
+                case PencilHotKeyAction:
+                case ThreeDPointHotKeyAction:
+                case PlainToolHotKeyAction:
+                case RepulsorHotKeyAction:
+                case SelectorHotKeyAction:
+                    if( [ViewerController getToolEquivalentToHotKey: key] >= 0)
+                    {
+                        userInfo = [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:[ViewerController getToolEquivalentToHotKey: key]], @"toolIndex", nil];
+                        [[NSNotificationCenter defaultCenter] postNotificationName: OsirixDefaultToolModifiedNotification object:nil userInfo: userInfo];
+                    }
+                    break;
+                case EmptyHotKeyAction:
+                case UnreadHotKeyAction:
+                case ReviewedHotKeyAction:
+                case DictatedHotKeyAction:
+                case ValidatedHotKeyAction:
+                    if( [self is2DViewer] == YES)
+                        [[self windowController] setStatusValue: key - EmptyHotKeyAction];
+                    break;
+                case FullScreenAction:
+                    if( [self is2DViewer] == YES) {
+                        [[self windowController] showCurrentThumbnail: self];
+
+                        [self deleteInvalidROIs];
+
+                        if( drawingROI == NO)
+                        {
+                            if( drawingROI == NO)
+                            {
+                                [[self windowController] fullScreenMenu: self];
+                            }
+                        }
+                    }
+                    break;
+                case Sync3DAction:
+                    if( stringID == nil) {
+                        if( [self is2DViewer] == YES)
+                            [[self windowController] showCurrentThumbnail: self];
+
+                        [self deleteInvalidROIs];
+
+                        if( drawingROI == NO)
+                            [self sync3DPosition];
+                    }
+                    break;
+                case SetKeyImageAction:
+                    if( [self is2DViewer] == YES)
+                        [[self windowController] setKeyImage: self];
+                    break;
+                default:
+                    returnedVal = NO;
+                    break;
+            }
+        }
+        else returnedVal = NO;
+    }
+    else returnedVal = NO;
+
+    return returnedVal;
+}
+
+//#pragma mark -
+//#pragma mark IMAVManager delegate methods.
+//// The IMAVManager will call this to ask for the context we'll be providing frames with.
+//- (void)getOpenGLBufferContext:(CGLContextObj *)contextOut pixelFormat:(CGLPixelFormatObj *)pixelFormatOut
+//{
+//
+//    *contextOut = [_alternateContext CGLContextObj];
+//    *pixelFormatOut = [[self pixelFormat] CGLPixelFormatObj];
+//}
+//
+//// The IMAVManager will call this when it wants a frame.
+//// Note that this will be called on a non-main thread.
+//
+//- (BOOL)renderIntoOpenGLBuffer:(CVOpenGLBufferRef)buffer onScreen:(int *)screenInOut forTime:(CVTimeStamp*)timeStamp
+//{
+//	// We ignore the timestamp, signifying that we're providing content for 'now'.
+//	if(!_hasChanged)
+//		return NO;
+//
+//	if( [[self window] isVisible] == NO)
+//		return NO;
+//
+//	if( [self is2DViewer])
+//	{
+//		if( [[self windowController] windowWillClose])
+//			return NO;
+//	}
+//
+//	// Make sure we agree on the screen ID.
+// 	CGLContextObj cgl_ctx = [_alternateContext CGLContextObj];
+//	CGLGetVirtualScreen(cgl_ctx, screenInOut);
+//
+//	//CGLContextObj CGL_MACRO_CONTEXT = [_alternateContext CGLContextObj];
+//	//CGLGetVirtualScreen(CGL_MACRO_CONTEXT, screenInOut);
+//
+//	// Attach the OpenGLBuffer and render into the _alternateContext.
+//
+////	if (CVOpenGLBufferAttach(buffer, [_alternateContext CGLContextObj], 0, 0, *screenInOut) == kCVReturnSuccess) {
+//	if (CVOpenGLBufferAttach(buffer, cgl_ctx, 0, 0, *screenInOut) == kCVReturnSuccess)
+//	{
+//        // In case the buffers have changed in size, reset the viewport.
+//        NSDictionary *attributes = (NSDictionary *)CVOpenGLBufferGetAttributes(buffer);
+//        GLfloat width = [[attributes objectForKey:(NSString *)kCVOpenGLBufferWidth] floatValue];
+//        GLfloat height = [[attributes objectForKey:(NSString *)kCVOpenGLBufferHeight] floatValue];
+//		iChatWidth = width;
+//		iChatHeight = height;
+//
+//		// Render!
+//		iChatDrawing = YES;
+//        [self drawRect:NSMakeRect(0,0,width,height) withContext:_alternateContext];
+//		iChatDrawing = NO;
+//        return YES;
+//    }
+//	else
+//	{
+//        // This should never happen.  The safest thing to do if it does it return
+//        // 'NO' (signifying that the frame has not changed).
+//        return NO;
+//    }
+//}
+//
+//// Callback from IMAVManager asking what pixel format we'll be providing frames in.
+//- (void)getPixelBufferPixelFormat:(OSType *)pixelFormatOut
+//{
+//    *pixelFormatOut = kCVPixelFormatType_32ARGB;
+//}
+//
+//// This callback is called periodically when we're in the IMAVActive state.
+//// We copy (actually, re-render) what's currently on the screen into the provided
+//// CVPixelBufferRef.
+////
+//// Note that this will be called on a non-main thread.
+//- (BOOL) renderIntoPixelBuffer:(CVPixelBufferRef)buffer forTime:(CVTimeStamp*)timeStamp
+//{
+//    // We ignore the timestamp, signifying that we're providing content for 'now'.
+//	CVReturn err;
+//
+//	// If the image has not changed since we provided the last one return 'NO'.
+//    // This enables more efficient transmission of the frame when there is no
+//    // new information.
+//	if ([self checkHasChanged])
+//		return NO;
+//
+//    // Lock the pixel buffer's base address so that we can draw into it.
+//	if((err = CVPixelBufferLockBaseAddress(buffer, 0)) != kCVReturnSuccess) {
+//        // This should not happen.  If it does, the safe thing to do is return
+//        // 'NO'.
+//		NSLog(@"Warning, could not lock pixel buffer base address in %s - error %ld", __func__, (long)err);
+//		return NO;
+//	}
+//    @synchronized (self)
+//	{
+//		// Create a CGBitmapContext with the CVPixelBuffer.  Parameters /must/ match
+//		// pixel format returned in getPixelBufferPixelFormat:, above, width and
+//		// height should be read from the provided CVPixelBuffer.
+//		size_t width = CVPixelBufferGetWidth(buffer);
+//		size_t height = CVPixelBufferGetHeight(buffer);
+//		CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+//		CGContextRef cgContext = CGBitmapContextCreate(CVPixelBufferGetBaseAddress(buffer),
+//													   width, height,
+//													   8,
+//													   CVPixelBufferGetBytesPerRow(buffer),
+//													   colorSpace,
+//													   kCGImageAlphaPremultipliedFirst);
+//		CGColorSpaceRelease(colorSpace);
+//
+//		// Derive an NSGraphicsContext, make it current, and ask our SlideshowView
+//		// to draw.
+//		NSGraphicsContext *context = [NSGraphicsContext graphicsContextWithGraphicsPort:cgContext flipped:NO];
+//		[NSGraphicsContext setCurrentContext:context];
+//		//get NSImage and draw in the rect
+//
+//		[self drawImage: [self nsimage:NO] inBounds:NSMakeRect(0.0, 0.0, width, height)];
+//		[context flushGraphics];
+//
+//		// Clean up - remember to unlock the pixel buffer's base address (we locked
+//		// it above so that we could draw into it).
+//		CGContextRelease(cgContext);
+//		CVPixelBufferUnlockBaseAddress(buffer, 0);
+//	}
+//    return YES;
+//}
+
+- (void) drawImage:(NSImage *)image inBounds:(NSRect)rect
+{
+    // We synchronise to make sure we're not drawing in two threads
+    // simultaneously.
+
+    [[NSColor blackColor] set];
+    NSRectFill(rect);
+
+    if (image != nil) {
+        NSRect imageBounds = { NSZeroPoint, [image size] };
+        float scaledHeight = NSWidth(rect) * NSHeight(imageBounds);
+        float scaledWidth  = NSHeight(rect) * NSWidth(imageBounds);
+
+        if (scaledHeight < scaledWidth) {
+            // rect is wider than image: fit height
+            float horizMargin = NSWidth(rect) - scaledWidth / NSHeight(imageBounds);
+            rect.origin.x += horizMargin / 2.0;
+            rect.size.width -= horizMargin;
+        } else {
+            // rect is taller than image: fit width
+            float vertMargin = NSHeight(rect) - scaledHeight / NSWidth(imageBounds);
+            rect.origin.y += vertMargin / 2.0;
+            rect.size.height -= vertMargin;
+        }
+
+        [image drawInRect:rect fromRect:imageBounds operation:NSCompositeSourceOver fraction:fraction];
+    }
+
+    //}
+}
+
+// The _hasChanged flag is set to 'NO' after any check (by a client of this
+// class), and 'YES' after a frame is drawn that is not identical to the
+// previous one (in the drawInBounds: method).
+
+// Returns the current state of the flag, and sets it to the passed in value.
+- (BOOL)_checkHasChanged:(BOOL)flag
+{
+    BOOL hasChanged;
+    @synchronized (self)
+    {
+        hasChanged = _hasChanged;
+        _hasChanged = flag;
+    }
+    return hasChanged;
+}
+
+- (BOOL)checkHasChanged
+{
+    // Calling with 'NO' clears _hasChanged after the call (see above).
+    return [self _checkHasChanged:NO];
+}
+
+#pragma mark -
+#pragma mark Window Controler methods.
+- (id) windowController
+{
+    return [[self window] windowController];
+}
+
+- (BOOL) is2DViewer
+{
+    if( is2DViewerCached)
+        return is2DViewerValue;
+
+    if( [self window])
+    {
+        is2DViewerCached = YES;
+        is2DViewerValue = [[self windowController] is2DViewer];
+    }
+    //	else NSLog( @"**** NO Window defined");
+
+    return is2DViewerValue;
+}
+
+#pragma mark -
+#pragma mark 12 bit
+- (void)setIsLUT12Bit:(BOOL)boo;
+{
+    for (DCMPix* pix in dcmPixList)
+    {
+        pix.isLUT12Bit = boo;
+    }
+}
+
+- (BOOL)isLUT12Bit;
+{
+    BOOL is12Bit = YES;
+    for (DCMPix* pix in dcmPixList)
+    {
+        is12Bit = is12Bit && pix.isLUT12Bit;
+    }
+    return is12Bit;
+}
+
+#pragma mark -
+#pragma mark Loupe
+//
+//- (void)displayLoupeWithCenter:(NSPoint)center;
+//{
+//	if(!loupeController)
+//		loupeController = [[LoupeController alloc] init];
+//
+//	if(!lensTexture)
+//	{
+//		[self hideLoupe];
+//		return;
+//	}
+//
+//	if(![[loupeController window] isVisible])
+//		[loupeController showWindow:nil];
+//
+//	[loupeController setTexture:lensTexture withSize:NSMakeSize(LENSSIZE, LENSSIZE) bytesPerRow:LENSSIZE rotation:self.rotation];
+//	[loupeController setWindowCenter:center];
+//	[loupeController drawLoupeBorder:YES];
+//}
+//
+//- (void)hideLoupe;
+//{
+//	if([[loupeController window] isVisible])
+//		[[loupeController window] orderOut:self];
+//}
+
++ (NSArray<NSString *> *)PasteboardTypes {
+    return @[HorosPasteboardType,
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+             HorosPboardUTI, pasteBoardHoros, pasteBoardOsiriX
+#pragma clang diagnostic pop
+             ];
+}
+
++ (NSArray<NSString *> *)PluginPasteboardTypes {
+    return @[HorosPasteboardTypePlugin,
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+             HorosPluginPboardUTI, pasteBoardHorosPlugin, OsirixPluginPboardUTI, pasteBoardOsiriXPlugin
+#pragma clang diagnostic pop
+             ];
+}
+
+@end
