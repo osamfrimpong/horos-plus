@@ -40,7 +40,7 @@ extern const CGFloat HorosUISharpCornerRadius;
  * all windows, toolbars, controls, tables, and custom panels while preserving
  * compatibility with macOS 12 through macOS 27 and third-party plugins.
  */
-@interface HorosUITheme : NSObject
+@interface HorosUITheme : NSObject <NSMenuItemValidation>
 
 + (instancetype)sharedTheme;
 

@@ -268,10 +268,21 @@ static void HorosApplyRoundedRectBorderShapeIfAvailable(id control)
         window.styleMask &= ~NSWindowStyleMaskTexturedBackground;
     }
 
-    // Apply sleek unified compact toolbar chrome for standard toolbar windows,
-    // while preserving ToolBarNSWindow's dedicated floating height contract.
+    // Apply sleek unified compact toolbar chrome only when all custom toolbar views fit
+    // comfortably in a single compact row (<= 30pt); preserve expanded height for windows
+    // with tall stacked medical toolbar widgets (e.g. WL/WW, Tools, Blending, ToolBarNSWindow).
     if (window.toolbar != nil) {
-        if (HorosIsToolbarPanelWindow(window)) {
+        BOOL hasTallCustomView = HorosIsToolbarPanelWindow(window);
+        if (!hasTallCustomView) {
+            for (NSToolbarItem *item in window.toolbar.items) {
+                if (item.view && NSHeight(item.view.frame) > 30.0) {
+                    hasTallCustomView = YES;
+                    break;
+                }
+            }
+        }
+
+        if (hasTallCustomView) {
             window.toolbarStyle = NSWindowToolbarStyleExpanded;
             window.titlebarSeparatorStyle = NSTitlebarSeparatorStyleLine;
         } else if (window.toolbarStyle == NSWindowToolbarStyleAutomatic ||
@@ -409,6 +420,15 @@ static void HorosApplyRoundedRectBorderShapeIfAvailable(id control)
 
     if (popUp.bezelStyle != NSBezelStyleSmallSquare) {
         popUp.bezelStyle = NSBezelStyleSmallSquare;
+    }
+    // SmallSquare popups draw the chevron centered over centered text if arrowPosition is
+    // NSPopUpArrowAtCenter; keep text left-aligned and place the chevron cleanly at the edge.
+    popUp.alignment = NSTextAlignmentLeft;
+    if ([popUp.cell isKindOfClass:[NSPopUpButtonCell class]]) {
+        NSPopUpButtonCell *cell = (NSPopUpButtonCell *)popUp.cell;
+        if (cell.arrowPosition == NSPopUpArrowAtCenter) {
+            cell.arrowPosition = NSPopUpArrowAtBottom;
+        }
     }
     HorosApplyRoundedRectBorderShapeIfAvailable(popUp);
 }

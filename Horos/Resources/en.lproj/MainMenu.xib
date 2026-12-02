@@ -2306,12 +2306,12 @@ Gw
             </subviews>
         </customView>
         <customView id="11581" userLabel="SearchView">
-            <rect key="frame" x="0.0" y="0.0" width="196" height="46"/>
+            <rect key="frame" x="0.0" y="0.0" width="264" height="26"/>
             <autoresizingMask key="autoresizingMask"/>
             <subviews>
                 <searchField wantsLayer="YES" verticalHuggingPriority="750" allowsCharacterPickerTouchBarItem="YES" id="11582">
-                    <rect key="frame" x="5" y="20" width="185" height="22"/>
-                    <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES" flexibleMaxY="YES"/>
+                    <rect key="frame" x="2" y="2" width="188" height="22"/>
+                    <autoresizingMask key="autoresizingMask" widthSizable="YES"/>
                     <searchFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" borderStyle="bezel" placeholderString="Search (⌘F)" bezelStyle="square" id="13362">
                         <font key="font" metaFont="system"/>
                         <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
@@ -2327,8 +2327,8 @@ Gw
                     </connections>
                 </searchField>
                 <button horizontalCompressionResistancePriority="1000" id="13824">
-                    <rect key="frame" x="6" y="4" width="60" height="18"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES" flexibleMaxY="YES"/>
+                    <rect key="frame" x="196" y="4" width="64" height="18"/>
+                    <autoresizingMask key="autoresizingMask" flexibleMinX="YES"/>
                     <buttonCell key="cell" type="check" title="Soundex" bezelStyle="regularSquare" imagePosition="left" alignment="left" controlSize="mini" scrollable="YES" lineBreakMode="clipping" state="on" inset="2" id="13825">
                         <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                         <font key="font" metaFont="miniSystem"/>
@@ -2338,10 +2338,10 @@ Gw
                         <binding destination="12279" name="value" keyPath="values.useSoundexForName" id="13826"/>
                     </connections>
                 </button>
-                <button verticalHuggingPriority="750" horizontalCompressionResistancePriority="900" id="14821">
-                    <rect key="frame" x="79" y="2" width="111" height="17"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMinY="YES" flexibleMaxY="YES"/>
-                    <buttonCell key="cell" type="recessed" title="45 results in entire DB" bezelStyle="recessed" alignment="center" controlSize="mini" scrollable="YES" lineBreakMode="clipping" state="on" borderStyle="border" inset="2" id="14822">
+                <button hidden="YES" verticalHuggingPriority="750" horizontalCompressionResistancePriority="900" id="14821">
+                    <rect key="frame" x="148" y="4" width="112" height="18"/>
+                    <autoresizingMask key="autoresizingMask" flexibleMinX="YES"/>
+                    <buttonCell key="cell" type="smallSquare" title="45 results in entire DB" bezelStyle="smallSquare" alignment="center" controlSize="mini" scrollable="YES" lineBreakMode="clipping" state="on" borderStyle="border" inset="2" id="14822">
                         <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
                         <font key="font" metaFont="miniSystem"/>
                     </buttonCell>
@@ -2416,9 +2416,9 @@ Gw
             <autoresizingMask key="autoresizingMask"/>
             <subviews>
                 <popUpButton verticalHuggingPriority="750" id="14782">
-                    <rect key="frame" x="0.0" y="2" width="106" height="22"/>
+                    <rect key="frame" x="2" y="2" width="104" height="22"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                    <popUpButtonCell key="cell" type="push" bezelStyle="rounded" alignment="center" controlSize="small" lineBreakMode="truncatingTail" borderStyle="borderAndBezel" inset="2" arrowPosition="arrowAtCenter" preferredEdge="maxY" id="14783">
+                    <popUpButtonCell key="cell" type="push" bezelStyle="smallSquare" alignment="left" controlSize="small" lineBreakMode="truncatingTail" borderStyle="borderAndBezel" inset="2" arrowPosition="arrowAtBottom" preferredEdge="maxY" id="14783">
                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                         <font key="font" metaFont="smallSystem"/>
                         <menu key="menu" title="ModalitiesFilter" id="14784">
@@ -2458,9 +2458,9 @@ Gw
             <autoresizingMask key="autoresizingMask"/>
             <subviews>
                 <popUpButton verticalHuggingPriority="750" id="11619">
-                    <rect key="frame" x="0.0" y="2" width="106" height="22"/>
+                    <rect key="frame" x="2" y="2" width="104" height="22"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                    <popUpButtonCell key="cell" type="push" bezelStyle="rounded" alignment="center" controlSize="small" lineBreakMode="truncatingTail" borderStyle="borderAndBezel" inset="2" arrowPosition="arrowAtCenter" preferredEdge="maxY" id="13363">
+                    <popUpButtonCell key="cell" type="push" bezelStyle="smallSquare" alignment="left" controlSize="small" lineBreakMode="truncatingTail" borderStyle="borderAndBezel" inset="2" arrowPosition="arrowAtBottom" preferredEdge="maxY" id="13363">
                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                         <font key="font" metaFont="smallSystem"/>
                         <menu key="menu" title="OtherViews" id="11620">

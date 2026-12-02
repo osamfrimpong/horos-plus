@@ -7208,7 +7208,7 @@ static ViewerController *draggedController = nil;
     if( [AppController USETOOLBARPANEL] == NO && [[NSUserDefaults standardUserDefaults] boolForKey: @"USEALWAYSTOOLBARPANEL2"] == NO)
     {
         [[self window] setToolbar: toolbar];
-        [[self window] setToolbarStyle: NSWindowToolbarStyleUnifiedCompact];
+        [[self window] setToolbarStyle: NSWindowToolbarStyleExpanded];
         [[self window] setShowsToolbarButton:NO];
         [[[self window] toolbar] setVisible: YES];
         [HorosUITheme applyToWindow: [self window]];

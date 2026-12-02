@@ -565,8 +565,8 @@ static BOOL protectedReentryWindowDidResize = NO;
         [[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(windowWillCloseNotification:) name: NSWindowWillCloseNotification object: nil];
 	}
 
-    // Apply modern compact unified toolbar style and sharp theme controls
-    self.window.toolbarStyle = NSWindowToolbarStyleUnifiedCompact;
+    // Preserve expanded toolbar height for stacked medical viewer controls while applying sharp theme controls
+    self.window.toolbarStyle = NSWindowToolbarStyleExpanded;
     [HorosUITheme applyToWindow:self.window];
 
 	return self;

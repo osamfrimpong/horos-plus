@@ -2900,6 +2900,41 @@ static NSConditionLock *threadLock = nil;
     return pred;
 }
 
+- (void) layoutSearchToolbarView
+{
+    if (!searchView || !searchField) return;
+    CGFloat totalW = NSWidth(searchView.bounds);
+    CGFloat rightEdge = totalW - 2.0;
+
+    NSView *soundexButton = nil;
+    for (NSView *sub in searchView.subviews) {
+        if (sub != searchField && sub != searchInEntireDBResult) {
+            soundexButton = sub;
+            break;
+        }
+    }
+
+    if (searchInEntireDBResult && !searchInEntireDBResult.isHidden) {
+        CGFloat btnW = MIN(116.0, MAX(84.0, totalW * 0.36));
+        searchInEntireDBResult.frame = NSMakeRect(rightEdge - btnW, 4.0, btnW, 18.0);
+        rightEdge -= (btnW + 6.0);
+    }
+
+    if (soundexButton) {
+        CGFloat soundexW = 64.0;
+        if (rightEdge - soundexW >= 110.0) {
+            soundexButton.hidden = NO;
+            soundexButton.frame = NSMakeRect(rightEdge - soundexW, 4.0, soundexW, 18.0);
+            rightEdge -= (soundexW + 6.0);
+        } else {
+            soundexButton.hidden = YES;
+        }
+    }
+
+    CGFloat fieldW = MAX(96.0, rightEdge - 2.0);
+    searchField.frame = NSMakeRect(2.0, 2.0, fieldW, 22.0);
+}
+
 - (void) refreshEntireDBResult
 {
     if( distantEntireDBResultCount > outlineViewArray.count || localEntireDBResultCount > outlineViewArray.count)
@@ -2910,6 +2945,8 @@ static NSConditionLock *threadLock = nil;
     }
     else
         [searchInEntireDBResult setHidden: YES];
+
+    [self layoutSearchToolbarView];
 }
 
 - (NSString*) outlineViewRefresh		// This function creates the 'root' array for the outlineView
@@ -3048,6 +3085,7 @@ static NSConditionLock *threadLock = nil;
         @try
         {
             [searchInEntireDBResult setHidden: YES];
+            [self layoutSearchToolbarView];
             
             if( albumArrayContent)
             {
