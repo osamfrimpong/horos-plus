@@ -13071,6 +13071,7 @@ static float oldsetww, oldsetwl;
                         
                         @try
                         {
+                            if( data)
                                 array = [NSUnarchiver unarchiveObjectWithData: data];
                             else
                                 array = [NSUnarchiver unarchiveObjectWithFile: str];

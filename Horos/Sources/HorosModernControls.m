@@ -150,8 +150,8 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
 
 - (void)drawBorderAndBackgroundWithFrame:(NSRect)cellFrame inView:(NSView *)controlView
 {
-    if (self.iconOnlyMode) {
-        // Zero background, zero rounded corners for icon-only popups (2D/3D, Windows, Series, ROI chevron).
+    if (self.iconOnlyMode || self.chevronOnlyMode) {
+        // Zero background, zero rounded corners for icon-only & chevron-only popups.
         return;
     }
 
@@ -171,7 +171,7 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
 
 - (void)drawTitleWithFrame:(NSRect)cellFrame inView:(NSView *)controlView
 {
-    if (self.iconOnlyMode) {
+    if (self.iconOnlyMode || self.chevronOnlyMode) {
         [self drawIconOnlyInFrame:cellFrame inView:controlView];
         return;
     }
@@ -190,8 +190,8 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
         NSParagraphStyleAttributeName: para
     };
 
-    CGFloat chevronSpace = 14.0;
-    CGFloat padLeft = 3.0;
+    CGFloat chevronSpace = 16.0;
+    CGFloat padLeft = 4.0;
     NSSize textSize = [title sizeWithAttributes:attrs];
     CGFloat textY = round(NSMidY(cellFrame) - textSize.height * 0.5) - 0.5;
     NSRect textRect = NSMakeRect(NSMinX(cellFrame) + padLeft,
@@ -205,7 +205,7 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
     if (chevron) {
         NSColor *chevTint = self.isEnabled ? [NSColor secondaryLabelColor] : [NSColor tertiaryLabelColor];
         NSImage *tinted = HorosTintedImage(chevron, chevTint, NSMakeSize(10.0, 10.0));
-        NSRect chevRect = NSMakeRect(NSMaxX(cellFrame) - 12.0,
+        NSRect chevRect = NSMakeRect(NSMaxX(cellFrame) - 13.0,
                                      round(NSMidY(cellFrame) - 5.0),
                                      10.0,
                                      10.0);
@@ -220,7 +220,7 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
 
 - (void)drawImageWithFrame:(NSRect)cellFrame inView:(NSView *)controlView
 {
-    if (self.iconOnlyMode) {
+    if (self.iconOnlyMode || self.chevronOnlyMode) {
         // Handled in drawTitleWithFrame so icon + micro-chevron compose cleanly without duplication.
         return;
     }
@@ -228,6 +228,30 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
 
 - (void)drawIconOnlyInFrame:(NSRect)cellFrame inView:(NSView *)controlView
 {
+    BOOL isEnabled = self.isEnabled;
+    BOOL isHighlighted = self.isHighlighted;
+    CGFloat alpha = isEnabled ? (isHighlighted ? 0.65 : 1.0) : 0.4;
+
+    // Pure chevron dropdown trigger (e.g., popupRoi next to toolsMatrix): NEVER show menu item 0's icon
+    if (self.chevronOnlyMode) {
+        NSImage *chevron = [HorosLucideIcons iconNamed:@"chevron-down" size:12.0 strokeWidth:2.0];
+        if (chevron) {
+            NSColor *tint = isEnabled ? [NSColor secondaryLabelColor] : [NSColor tertiaryLabelColor];
+            NSImage *tintedChev = HorosTintedImage(chevron, tint, NSMakeSize(12.0, 12.0));
+            NSRect chevRect = NSMakeRect(round(NSMidX(cellFrame) - 6.0),
+                                         round(NSMidY(cellFrame) - 6.0),
+                                         12.0,
+                                         12.0);
+            [tintedChev drawInRect:chevRect
+                          fromRect:NSZeroRect
+                         operation:NSCompositingOperationSourceOver
+                          fraction:alpha
+                    respectFlipped:YES
+                             hints:nil];
+        }
+        return;
+    }
+
     NSImage *image = self.image;
     if (!image && self.selectedItem) {
         image = self.selectedItem.image;
@@ -235,10 +259,6 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
     if (!image && self.menu.numberOfItems > 0) {
         image = [self.menu itemAtIndex:0].image;
     }
-
-    BOOL isEnabled = self.isEnabled;
-    BOOL isHighlighted = self.isHighlighted;
-    CGFloat alpha = isEnabled ? (isHighlighted ? 0.65 : 1.0) : 0.4;
 
     BOOL showChevron = (NSWidth(cellFrame) >= 24.0);
     CGFloat chevronW = showChevron ? 10.0 : 0.0;
@@ -463,17 +483,17 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
 
 - (NSSize)idealSize
 {
-    CGFloat minWidth = self.showsLabel ? 42.0 : 30.0;
-    CGFloat maxWidth = 88.0;
+    CGFloat minWidth = self.showsLabel ? 48.0 : 34.0;
+    CGFloat maxWidth = 96.0;
     CGFloat width = minWidth;
 
     if (self.showsLabel && self.labelText.length > 0) {
         NSFont *font = [NSFont systemFontOfSize:9.5 weight:NSFontWeightMedium];
         NSSize textSize = [self.labelText sizeWithAttributes:@{ NSFontAttributeName: font }];
-        width = MAX(minWidth, MIN(maxWidth, ceil(textSize.width) + 10.0));
+        width = MAX(minWidth, MIN(maxWidth, ceil(textSize.width) + 14.0));
     }
 
-    CGFloat height = self.showsLabel ? 46.0 : 32.0;
+    CGFloat height = self.showsLabel ? 50.0 : 34.0;
     return NSMakeSize(width, height);
 }
 
@@ -761,7 +781,7 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
     [matrix setNeedsDisplay:YES];
 }
 
-+ (void)installFlatPopUpCellOnPopUp:(NSPopUpButton *)popUp iconOnly:(BOOL)iconOnly
++ (void)installFlatPopUpCellOnPopUp:(NSPopUpButton *)popUp iconOnly:(BOOL)iconOnly chevronOnly:(BOOL)chevronOnly
 {
     if (!popUp) return;
 
@@ -780,7 +800,9 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
     }
 
     if ([popUp.cell isKindOfClass:[HorosFlatPopUpButtonCell class]]) {
-        ((HorosFlatPopUpButtonCell *)popUp.cell).iconOnlyMode = iconOnly;
+        HorosFlatPopUpButtonCell *existing = (HorosFlatPopUpButtonCell *)popUp.cell;
+        existing.iconOnlyMode = iconOnly;
+        existing.chevronOnlyMode = chevronOnly;
         return;
     }
 
@@ -808,6 +830,7 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
     HorosFlatPopUpButtonCell *flat = [[[HorosFlatPopUpButtonCell alloc] initTextCell:oldCell.title ?: @""
                                                                            pullsDown:oldCell.pullsDown] autorelease];
     flat.iconOnlyMode = iconOnly;
+    flat.chevronOnlyMode = chevronOnly;
     flat.menu = oldCell.menu;
     flat.target = oldCell.target;
     flat.action = oldCell.action;
@@ -817,7 +840,7 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
     flat.autoenablesItems = oldCell.autoenablesItems;
     flat.altersStateOfSelectedItem = oldCell.altersStateOfSelectedItem;
     flat.preferredEdge = oldCell.preferredEdge;
-    flat.arrowPosition = iconOnly ? NSPopUpNoArrow : NSPopUpArrowAtBottom;
+    flat.arrowPosition = (iconOnly || chevronOnly) ? NSPopUpNoArrow : NSPopUpArrowAtBottom;
     flat.bordered = NO;
     flat.font = [NSFont systemFontOfSize:10.5 weight:NSFontWeightMedium];
 
@@ -838,18 +861,18 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
         [self installFlatToolCellsOnMatrix:(NSMatrix *)view];
     } else if ([view isKindOfClass:[NSPopUpButton class]]) {
         NSPopUpButton *popUp = (NSPopUpButton *)view;
+        BOOL isChevronOnly = (NSWidth(popUp.frame) <= 24.0);
         BOOL isIconOnly = NO;
-        if ([identifier isEqualToString:@"Reconstruction"] ||
-            [identifier isEqualToString:@"WindowsTiling"] ||
-            [identifier isEqualToString:@"SeriesPopup"]) {
-            isIconOnly = YES;
-        } else if (NSWidth(popUp.frame) <= 24.0) {
-            // Compact chevron trigger like popupRoi next to toolsMatrix
-            isIconOnly = YES;
-        } else if (popUp.pullsDown && popUp.numberOfItems > 0 && [popUp itemAtIndex:0].title.length == 0 && [popUp itemAtIndex:0].image != nil) {
-            isIconOnly = YES;
+        if (!isChevronOnly) {
+            if ([identifier isEqualToString:@"Reconstruction"] ||
+                [identifier isEqualToString:@"WindowsTiling"] ||
+                [identifier isEqualToString:@"SeriesPopup"]) {
+                isIconOnly = YES;
+            } else if (popUp.pullsDown && popUp.numberOfItems > 0 && [popUp itemAtIndex:0].title.length == 0 && [popUp itemAtIndex:0].image != nil) {
+                isIconOnly = YES;
+            }
         }
-        [self installFlatPopUpCellOnPopUp:popUp iconOnly:isIconOnly];
+        [self installFlatPopUpCellOnPopUp:popUp iconOnly:isIconOnly chevronOnly:isChevronOnly];
     } else if ([view isKindOfClass:[NSButton class]]) {
         NSButton *btn = (NSButton *)view;
         NSString *role = [btn.cell accessibilityRole];
@@ -899,11 +922,193 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
     }
 }
 
++ (void)detachConstraintsInView:(NSView *)container
+{
+    if (!container) return;
+    if (container.constraints.count > 0) {
+        [container removeConstraints:[[container.constraints copy] autorelease]];
+    }
+    for (NSView *sub in container.subviews) {
+        if (sub.constraints.count > 0) {
+            [sub removeConstraints:[[sub.constraints copy] autorelease]];
+        }
+        sub.translatesAutoresizingMaskIntoConstraints = YES;
+        sub.autoresizingMask = NSViewNotSizable;
+    }
+}
+
++ (void)polishSpacingForCustomView:(NSView *)view identifier:(nullable NSString *)identifier
+{
+    if (!view || identifier.length == 0) return;
+
+    if ([identifier isEqualToString:@"Annotations"]) {
+        NSMatrix *radioMatrix = nil;
+        for (NSView *sub in view.subviews) {
+            if ([sub isKindOfClass:[NSMatrix class]]) {
+                radioMatrix = (NSMatrix *)sub;
+                break;
+            }
+        }
+        if (radioMatrix && radioMatrix.numberOfColumns == 2) {
+            [self detachConstraintsInView:view];
+            radioMatrix.cellSize = NSMakeSize(74.0, 19.0);
+            radioMatrix.intercellSpacing = NSMakeSize(12.0, 2.0);
+            [radioMatrix sizeToCells];
+            NSSize ms = radioMatrix.frame.size;
+            radioMatrix.frame = NSMakeRect(4.0, 2.0, ceil(ms.width), ceil(ms.height));
+            view.frame = NSMakeRect(0.0, 0.0, ceil(ms.width) + 8.0, ceil(ms.height) + 4.0);
+        }
+    } else if ([identifier isEqualToString:@"Patient"]) {
+        NSButton *prevBtn = nil;
+        NSButton *nextBtn = nil;
+        for (NSView *sub in view.subviews) {
+            if ([sub isKindOfClass:[NSButton class]]) {
+                NSButton *b = (NSButton *)sub;
+                if (b.tag < 0) prevBtn = b;
+                else nextBtn = b;
+            }
+        }
+        if (prevBtn && nextBtn) {
+            [self detachConstraintsInView:view];
+            prevBtn.frame = NSMakeRect(2.0, 2.0, 28.0, 30.0);
+            nextBtn.frame = NSMakeRect(38.0, 2.0, 28.0, 30.0);
+            view.frame = NSMakeRect(0.0, 0.0, 68.0, 34.0);
+        }
+    } else if ([identifier isEqualToString:@"Tools"]) {
+        NSMatrix *iconMatrix = nil;
+        NSMatrix *radioMatrix = nil;
+        NSPopUpButton *roiPop = nil;
+        for (NSView *sub in view.subviews) {
+            if ([sub isKindOfClass:[NSMatrix class]]) {
+                NSMatrix *m = (NSMatrix *)sub;
+                if (m.numberOfColumns >= 4) iconMatrix = m;
+                else radioMatrix = m;
+            } else if ([sub isKindOfClass:[NSPopUpButton class]]) {
+                roiPop = (NSPopUpButton *)sub;
+            }
+        }
+        if (iconMatrix) {
+            [self detachConstraintsInView:view];
+            iconMatrix.cellSize = NSMakeSize(32.0, 26.0);
+            iconMatrix.intercellSpacing = NSMakeSize(6.0, 0.0);
+            [iconMatrix sizeToCells];
+            CGFloat iconW = ceil(NSWidth(iconMatrix.frame));
+            CGFloat totalW = iconW + 4.0 + (roiPop ? 22.0 : 0.0);
+            CGFloat topY = radioMatrix ? 22.0 : 6.0;
+            iconMatrix.frame = NSMakeRect(2.0, topY, iconW, 26.0);
+            if (roiPop) {
+                roiPop.frame = NSMakeRect(iconW + 6.0, topY + 3.0, 18.0, 20.0);
+            }
+            if (radioMatrix) {
+                radioMatrix.cellSize = NSMakeSize(96.0, 17.0);
+                radioMatrix.intercellSpacing = NSMakeSize(14.0, 0.0);
+                [radioMatrix sizeToCells];
+                CGFloat rw = ceil(NSWidth(radioMatrix.frame));
+                totalW = MAX(totalW, rw + 8.0);
+                radioMatrix.frame = NSMakeRect(round((totalW - rw) * 0.5), 1.0, rw, 17.0);
+            }
+            view.frame = NSMakeRect(0.0, 0.0, totalW, radioMatrix ? 50.0 : 38.0);
+        }
+    } else if ([identifier isEqualToString:@"WLWW"]) {
+        NSMutableArray<NSTextField *> *labels = [NSMutableArray array];
+        NSMutableArray<NSPopUpButton *> *popUps = [NSMutableArray array];
+        for (NSView *sub in view.subviews) {
+            if ([sub isKindOfClass:[NSTextField class]]) {
+                [labels addObject:(NSTextField *)sub];
+            } else if ([sub isKindOfClass:[NSPopUpButton class]]) {
+                [popUps addObject:(NSPopUpButton *)sub];
+            }
+        }
+        if (labels.count == 3 && popUps.count == 3) {
+            NSComparator topToBottom = ^NSComparisonResult(NSView *a, NSView *b) {
+                if (NSMinY(a.frame) > NSMinY(b.frame)) return NSOrderedAscending;
+                if (NSMinY(a.frame) < NSMinY(b.frame)) return NSOrderedDescending;
+                return NSOrderedSame;
+            };
+            [labels sortUsingComparator:topToBottom];
+            [popUps sortUsingComparator:topToBottom];
+
+            [self detachConstraintsInView:view];
+            const CGFloat rowY[3] = { 33.0, 17.0, 1.0 };
+            for (NSUInteger i = 0; i < 3; i++) {
+                NSTextField *lbl = labels[i];
+                NSPopUpButton *pop = popUps[i];
+                lbl.alignment = NSTextAlignmentRight;
+                lbl.frame = NSMakeRect(0.0, rowY[i] + 1.0, 52.0, 13.0);
+                pop.frame = NSMakeRect(60.0, rowY[i], 112.0, 15.0);
+            }
+            view.frame = NSMakeRect(0.0, 0.0, 174.0, 50.0);
+        }
+    } else if ([identifier isEqualToString:@"Orientation"]) {
+        NSMatrix *orientMatrix = nil;
+        for (NSView *sub in view.subviews) {
+            if ([sub isKindOfClass:[NSMatrix class]]) {
+                orientMatrix = (NSMatrix *)sub;
+                break;
+            }
+        }
+        if (orientMatrix) {
+            [self detachConstraintsInView:view];
+            orientMatrix.cellSize = NSMakeSize(32.0, 32.0);
+            orientMatrix.intercellSpacing = NSMakeSize(8.0, 0.0);
+            [orientMatrix sizeToCells];
+            NSSize ms = orientMatrix.frame.size;
+            orientMatrix.frame = NSMakeRect(4.0, 4.0, ceil(ms.width), ceil(ms.height));
+            view.frame = NSMakeRect(0.0, 0.0, ceil(ms.width) + 8.0, ceil(ms.height) + 8.0);
+        }
+    } else if ([identifier isEqualToString:@"Fusion"]) {
+        NSButton *modeCheck = nil;
+        NSPopUpButton *modePop = nil;
+        NSSlider *slider = nil;
+        NSMutableArray<NSTextField *> *fields = [NSMutableArray array];
+        for (NSView *sub in view.subviews) {
+            if ([sub isKindOfClass:[NSPopUpButton class]]) modePop = (NSPopUpButton *)sub;
+            else if ([sub isKindOfClass:[NSButton class]]) modeCheck = (NSButton *)sub;
+            else if ([sub isKindOfClass:[NSSlider class]]) slider = (NSSlider *)sub;
+            else if ([sub isKindOfClass:[NSTextField class]]) [fields addObject:(NSTextField *)sub];
+        }
+        if (modeCheck && modePop && slider && fields.count == 2) {
+            [fields sortUsingComparator:^NSComparisonResult(NSView *a, NSView *b) {
+                return (NSMinX(a.frame) < NSMinX(b.frame)) ? NSOrderedAscending : NSOrderedDescending;
+            }];
+            [self detachConstraintsInView:view];
+            modeCheck.frame = NSMakeRect(0.0, 24.0, 58.0, 18.0);
+            modePop.frame = NSMakeRect(64.0, 25.0, 174.0, 16.0);
+            fields[0].alignment = NSTextAlignmentRight;
+            fields[0].frame = NSMakeRect(0.0, 5.0, 28.0, 13.0);
+            slider.frame = NSMakeRect(34.0, 4.0, 142.0, 16.0);
+            fields[1].alignment = NSTextAlignmentLeft;
+            fields[1].frame = NSMakeRect(182.0, 5.0, 56.0, 13.0);
+            view.frame = NSMakeRect(0.0, 0.0, 240.0, 44.0);
+        }
+    } else if ([identifier isEqualToString:@"Speed"]) {
+        NSButton *loopCheck = nil;
+        NSTextField *rateField = nil;
+        NSSlider *slider = nil;
+        for (NSView *sub in view.subviews) {
+            if ([sub isKindOfClass:[NSButton class]]) loopCheck = (NSButton *)sub;
+            else if ([sub isKindOfClass:[NSTextField class]]) rateField = (NSTextField *)sub;
+            else if ([sub isKindOfClass:[NSSlider class]]) slider = (NSSlider *)sub;
+        }
+        if (loopCheck && rateField && slider) {
+            [self detachConstraintsInView:view];
+            loopCheck.frame = NSMakeRect(0.0, 24.0, 56.0, 18.0);
+            rateField.alignment = NSTextAlignmentRight;
+            rateField.frame = NSMakeRect(64.0, 26.0, 68.0, 13.0);
+            slider.frame = NSMakeRect(2.0, 4.0, 128.0, 16.0);
+            view.frame = NSMakeRect(0.0, 0.0, 134.0, 44.0);
+        }
+    }
+}
+
 + (void)modernizeToolbarCustomView:(NSView *)view forIdentifier:(nullable NSString *)identifier
 {
     if (!view) return;
     [self modernizeViewSubtree:view forIdentifier:identifier];
-    objc_setAssociatedObject(view, &kHorosCustomViewModernizedKey, @(YES), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!objc_getAssociatedObject(view, &kHorosCustomViewModernizedKey)) {
+        [self polishSpacingForCustomView:view identifier:identifier];
+        objc_setAssociatedObject(view, &kHorosCustomViewModernizedKey, @(YES), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
 }
 
 + (void)refreshIconsInCustomView:(NSView *)view useLegacyIcons:(BOOL)useLegacy

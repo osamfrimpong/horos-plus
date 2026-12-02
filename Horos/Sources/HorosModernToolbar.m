@@ -93,14 +93,14 @@ static BOOL HorosIsSpaceIdentifier(NSToolbarItemIdentifier ident)
 
 - (NSSize)idealSize
 {
-    CGFloat w = MAX(self.customNaturalSize.width, 28.0);
+    CGFloat w = MAX(self.customNaturalSize.width, 32.0);
     if (self.showsLabel && self.labelText.length > 0) {
         NSFont *font = [NSFont systemFontOfSize:9.5 weight:NSFontWeightMedium];
         NSSize ts = [self.labelText sizeWithAttributes:@{ NSFontAttributeName: font }];
-        w = MAX(w, ceil(ts.width) + 6.0);
+        w = MAX(w, ceil(ts.width) + 10.0);
     }
-    CGFloat h = self.customNaturalSize.height + (self.showsLabel ? 15.0 : 2.0);
-    return NSMakeSize(ceil(w) + 4.0, ceil(h));
+    CGFloat h = self.customNaturalSize.height + (self.showsLabel ? 18.0 : 4.0);
+    return NSMakeSize(ceil(w) + 8.0, ceil(h));
 }
 
 - (void)layout
@@ -109,7 +109,7 @@ static BOOL HorosIsSpaceIdentifier(NSToolbarItemIdentifier ident)
     NSView *cv = self.hostedCustomView;
     if (!cv || cv.superview != self) return;
 
-    CGFloat labelBand = self.showsLabel ? 15.0 : 0.0;
+    CGFloat labelBand = self.showsLabel ? 17.0 : 0.0;
     CGFloat availH = MAX(12.0, NSHeight(self.bounds) - labelBand);
     CGFloat cw = MIN(self.customNaturalSize.width, NSWidth(self.bounds));
     CGFloat ch = MIN(self.customNaturalSize.height, availH);
@@ -390,9 +390,9 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
 - (CGFloat)preferredBarHeight
 {
     if (self.hasTallCustomItem) {
-        return self.showsLabels ? 64.0 : 52.0;
+        return self.showsLabels ? 68.0 : 54.0;
     }
-    return self.showsLabels ? 50.0 : 38.0;
+    return self.showsLabels ? 54.0 : 40.0;
 }
 
 - (void)layout
@@ -405,11 +405,11 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
     NSRect bounds = self.bounds;
     CGFloat topInset = self.topContentInset;
     CGFloat contentH = MAX(24.0, NSHeight(bounds) - topInset - 1.0); // 1px bottom border
-    CGFloat padLeft = 10.0;
-    CGFloat padRight = 10.0;
-    CGFloat itemGap = 6.0;
-    CGFloat dividerSpace = 9.0; // 4px + 1px line + 4px
-    CGFloat overflowW = 28.0;
+    CGFloat padLeft = 14.0;
+    CGFloat padRight = 14.0;
+    CGFloat itemGap = 12.0;
+    CGFloat dividerSpace = 19.0; // 9px + 1px line + 9px
+    CGFloat overflowW = 30.0;
 
     // First pass: measure widths & count flexible spaces
     CGFloat fixedTotal = padLeft + padRight;

@@ -36,6 +36,7 @@ NS_ASSUME_NONNULL_BEGIN
  */
 @interface HorosFlatPopUpButtonCell : NSPopUpButtonCell
 @property (nonatomic, assign) BOOL iconOnlyMode;
+@property (nonatomic, assign) BOOL chevronOnlyMode;
 @end
 
 /**

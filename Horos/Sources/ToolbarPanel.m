@@ -49,7 +49,7 @@ extern BOOL USETOOLBARPANEL;
 
 //static int MacOSVersion109orHigher = -1;
 
-static int fixedHeight = 100;
+static const long kHorosToolbarExposedHeight = 68;
 
 @implementation ToolbarPanelController
 
@@ -57,7 +57,7 @@ static int fixedHeight = 100;
 
 - (long) fixedHeight
 {
-    return fixedHeight;
+    return [ToolbarPanelController hiddenHeight] + kHorosToolbarExposedHeight;
 }
 
 + (long) hiddenHeight {
@@ -65,11 +65,11 @@ static int fixedHeight = 100;
 }
 
 - (long) exposedHeight {
-	return fixedHeight - [ToolbarPanelController hiddenHeight];
+	return kHorosToolbarExposedHeight;
 }
 
 + (long) exposedHeight {
-	return fixedHeight - [ToolbarPanelController hiddenHeight];
+	return kHorosToolbarExposedHeight;
 }
 
 + (void) checkForValidToolbar
