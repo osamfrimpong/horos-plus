@@ -329,6 +329,15 @@ static NSHost *currentHost = nil;
 	iww = 700;          iwl = -300;
 	[wlwwValues setObject:[NSArray arrayWithObjects:[NSNumber numberWithFloat:iwl], [NSNumber numberWithFloat:iww], nil] forKey:@"VR - Endoscopy"];
 	
+	iww = 256;          iwl = 128;
+	[wlwwValues setObject:[NSArray arrayWithObjects:[NSNumber numberWithFloat:iwl], [NSNumber numberWithFloat:iww], nil] forKey:@"X-ray - 8-bit"];
+
+	iww = 4096;         iwl = 2048;
+	[wlwwValues setObject:[NSArray arrayWithObjects:[NSNumber numberWithFloat:iwl], [NSNumber numberWithFloat:iww], nil] forKey:@"Mammography"];
+
+	iww = 2048;         iwl = 0;
+	[wlwwValues setObject:[NSArray arrayWithObjects:[NSNumber numberWithFloat:iwl], [NSNumber numberWithFloat:iww], nil] forKey:@"Fluoroscopy"];
+
 	[defaultValues setObject:wlwwValues forKey:@"WLWW3"];
 	
 	// ** CONVOLUTION PRESETS

@@ -358,10 +358,14 @@ static float deg2rad = M_PI / 180.0f;
         result = dataset->putAndInsertString(DCM_PatientsSex, [[dict objectForKey: @"patientsSex"] UTF8String]);
     
 	if (result.good() && [dict objectForKey: @"studyDate"])
-        result = dataset->putAndInsertString(DCM_AcquisitionDate, [[[DCMCalendarDate dicomDateWithDate: [dict objectForKey: @"studyDate"]] dateString] UTF8String]);
-	
-    if (result.good() && [dict objectForKey: @"studyDate"])
-        result = dataset->putAndInsertString(DCM_AcquisitionTime, [[[DCMCalendarDate dicomTimeWithDate: [dict objectForKey: @"studyDate"]] timeString] UTF8String]);
+    {
+        NSString *dateStr = [[DCMCalendarDate dicomDateWithDate: [dict objectForKey: @"studyDate"]] dateString];
+        NSString *timeStr = [[DCMCalendarDate dicomTimeWithDate: [dict objectForKey: @"studyDate"]] timeString];
+        result = dataset->putAndInsertString(DCM_StudyDate, [dateStr UTF8String]);
+        if (result.good()) result = dataset->putAndInsertString(DCM_StudyTime, [timeStr UTF8String]);
+        if (result.good()) result = dataset->putAndInsertString(DCM_AcquisitionDate, [dateStr UTF8String]);
+        if (result.good()) result = dataset->putAndInsertString(DCM_AcquisitionTime, [timeStr UTF8String]);
+    }
     
     if (result.good() && [dict objectForKey: @"studyDescription"])
         result = dataset->putAndInsertString(DCM_StudyDescription, [[dict objectForKey: @"studyDescription"] UTF8String]);
@@ -810,14 +814,21 @@ static float deg2rad = M_PI / 180.0f;
 						dataset->putAndInsertString( DCM_SeriesInstanceUID, [exportSeriesUID UTF8String]);
 					
 					if( exportSeriesDescription)
-						dataset->putAndInsertString( DCM_SeriesDescription, [exportSeriesDescription cStringUsingEncoding: encoding[ 0]]);
+					{
+						const char *seriesDesc = [exportSeriesDescription cStringUsingEncoding: encoding[ 0]];
+						if( seriesDesc == NULL)
+							seriesDesc = [exportSeriesDescription UTF8String];
+						if( seriesDesc != NULL)
+							dataset->putAndInsertString( DCM_SeriesDescription, seriesDesc);
+					}
 					
 					if( exportSeriesNumber != -1)
 						dataset->putAndInsertString( DCM_SeriesNumber, [[NSString stringWithFormat: @"%d", exportSeriesNumber] UTF8String]);
 					
 					if( modalityAsSource == NO || spp == 3)
                     {
-						dataset->putAndInsertString( DCM_Modality, "SC");
+                        if( modalityAsSource == NO || [(NSString*)[metaDataDict objectForKey: @"modality"] length] == 0)
+                            dataset->putAndInsertString( DCM_Modality, "SC");
                         metaInfo->putAndInsertString( DCM_MediaStorageSOPClassUID, UID_SecondaryCaptureImageStorage);
                         dataset->putAndInsertString( DCM_SOPClassUID, UID_SecondaryCaptureImageStorage);
                     }
@@ -923,6 +934,11 @@ static float deg2rad = M_PI / 180.0f;
 							dataset->putAndInsertString( DCM_RescaleIntercept, "0");
 							dataset->putAndInsertString( DCM_RescaleSlope, "1");
 							dataset->putAndInsertString( DCM_RescaleType, "US");
+							if( ww > 0 && wl >= 0)
+							{
+								dataset->putAndInsertString( DCM_WindowCenter, [[NSString stringWithFormat: @"%d", (int) wl] UTF8String]);
+								dataset->putAndInsertString( DCM_WindowWidth, [[NSString stringWithFormat: @"%d", (int) ww] UTF8String]);
+							}
 						}
 						else
 						{

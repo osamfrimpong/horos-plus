@@ -1354,6 +1354,10 @@ static float deg2rad = M_PI / 180.0;
 		case tAxis:			filename = @"Axis";				break;
 		case tDynAngle:		filename = @"DynamicAngle";		break;
         case tTAGT:         filename = @"PerpendicularLines";             break;
+        case tCTR:          filename = @"CardiothoracicRatio";            break;
+        case tBidirectional:filename = @"Bidirectional";                  break;
+        case tCobbAngle:    filename = @"CobbAngle";                      break;
+        case tCurvedLine:   filename = @"CurvedLine";                     break;
         default:;
 	}
 	

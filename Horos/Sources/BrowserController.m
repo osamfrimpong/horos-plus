@@ -126,6 +126,7 @@
 #import "WADODownload.h"
 #import "NSManagedObject+N2.h"
 #import "DICOMExport.h"
+#import <ImageIO/ImageIO.h>
 #import "PrettyCell.h"
 #import "ComparativeCell.h"
 #import "N2Stuff.h"
@@ -871,6 +872,7 @@ static NSConditionLock *threadLock = nil;
     BOOL				isDirectory = NO;
     
     filesArray = [[[NSMutableArray alloc] initWithCapacity:0] autorelease];
+    NSMutableArray		*rasterXRayFiles = [NSMutableArray array];
     
     for( NSString *filename in filenames)
     {
@@ -984,6 +986,10 @@ static NSConditionLock *threadLock = nil;
                         else if( [[filename pathExtension] isEqualToString: @"app"])
                         {
                         }
+                        else if( [BrowserController isRasterXRayImagePath: filename])
+                        {
+                            [rasterXRayFiles addObject: filename];
+                        }
                         else [filesArray addObject: filename];
                     }
                 }
@@ -997,7 +1003,17 @@ static NSConditionLock *threadLock = nil;
         [pool release];
     }
     
-    [self copyFilesIntoDatabaseIfNeeded: filesArray options: [NSDictionary dictionaryWithObjectsAndKeys: [[NSUserDefaults standardUserDefaults] objectForKey: @"onlyDICOM"], @"onlyDICOM", [NSNumber numberWithBool: YES], @"async", [NSNumber numberWithBool: YES], @"addToAlbum",  [NSNumber numberWithBool: YES], @"selectStudy", nil]];
+    if( [rasterXRayFiles count] > 0)
+    {
+        [self importRasterXRayImageFiles: rasterXRayFiles
+                             patientName: nil
+                               patientID: nil
+                        studyDescription: nil
+                                modality: @"DX"];
+    }
+
+    if( [filesArray count] > 0)
+        [self copyFilesIntoDatabaseIfNeeded: filesArray options: [NSDictionary dictionaryWithObjectsAndKeys: [[NSUserDefaults standardUserDefaults] objectForKey: @"onlyDICOM"], @"onlyDICOM", [NSNumber numberWithBool: YES], @"async", [NSNumber numberWithBool: YES], @"addToAlbum",  [NSNumber numberWithBool: YES], @"selectStudy", nil]];
 }
 
 //ÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑ
@@ -1550,6 +1566,350 @@ static NSConditionLock *threadLock = nil;
             return;
         
         [self subSelectFilesAndFoldersToAdd:[oPanel.URLs valueForKeyPath:@"path"]];
+    }];
+}
+
++ (BOOL)isRasterXRayImagePath:(NSString *)path
+{
+    if (!path.length)
+        return NO;
+
+    NSString *ext = [[path pathExtension] lowercaseString];
+    return ([ext isEqualToString:@"png"] ||
+            [ext isEqualToString:@"jpg"] ||
+            [ext isEqualToString:@"jpeg"] ||
+            [ext isEqualToString:@"jfif"]);
+}
+
+static CGImageRef HorosCreateOrientedCGImageFromPath(NSString *path)
+{
+    NSURL *url = [NSURL fileURLWithPath:path];
+    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, NULL);
+    if (!source)
+        return NULL;
+
+    CGImageRef image = NULL;
+    int orientation = 1;
+    CFDictionaryRef props = CGImageSourceCopyPropertiesAtIndex(source, 0, NULL);
+    if (props)
+    {
+        CFNumberRef orientRef = (CFNumberRef)CFDictionaryGetValue(props, kCGImagePropertyOrientation);
+        if (orientRef)
+            CFNumberGetValue(orientRef, kCFNumberIntType, &orientation);
+    }
+
+    if (orientation > 1 && props)
+    {
+        int pixelW = 0, pixelH = 0;
+        CFNumberRef wRef = (CFNumberRef)CFDictionaryGetValue(props, kCGImagePropertyPixelWidth);
+        CFNumberRef hRef = (CFNumberRef)CFDictionaryGetValue(props, kCGImagePropertyPixelHeight);
+        if (wRef) CFNumberGetValue(wRef, kCFNumberIntType, &pixelW);
+        if (hRef) CFNumberGetValue(hRef, kCFNumberIntType, &pixelH);
+        int maxDim = MAX(pixelW, pixelH);
+        if (maxDim > 0)
+        {
+            NSDictionary *thumbOpts = @{
+                (id)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+                (id)kCGImageSourceCreateThumbnailWithTransform: @YES,
+                (id)kCGImageSourceThumbnailMaxPixelSize: @(maxDim),
+            };
+            image = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)thumbOpts);
+        }
+    }
+
+    if (props)
+        CFRelease(props);
+
+    if (!image)
+        image = CGImageSourceCreateImageAtIndex(source, 0, NULL);
+
+    CFRelease(source);
+    return image;
+}
+
+- (NSArray *)importRasterXRayImageFiles:(NSArray *)filePaths
+                            patientName:(NSString *)patientName
+                              patientID:(NSString *)patientID
+                       studyDescription:(NSString *)studyDescription
+                               modality:(NSString *)modality
+{
+    if (!filePaths.count || !_database || _database.isReadOnly)
+        return @[];
+
+    NSString *trimmedPatientName = [patientName stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSString *trimmedPatientID = [patientID stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSString *trimmedStudyDesc = [studyDescription stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSString *effectiveModality = [modality stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (!effectiveModality.length)
+        effectiveModality = @"DX";
+
+    BOOL groupIntoSingleStudy = (trimmedPatientName.length > 0 || trimmedStudyDesc.length > 0);
+    NSString *sharedStudyUID = groupIntoSingleStudy ? [DCMObject newStudyInstanceUID] : nil;
+    NSDate *importDate = [NSDate date];
+
+    NSMutableArray *createdDCMPaths = [NSMutableArray array];
+
+    for (NSString *path in filePaths)
+    {
+        @autoreleasepool
+        {
+            CGImageRef cgImage = HorosCreateOrientedCGImageFromPath(path);
+            if (!cgImage)
+            {
+                NSLog(@"**** importRasterXRayImageFiles: failed to decode image at %@", path);
+                continue;
+            }
+
+            size_t width = CGImageGetWidth(cgImage);
+            size_t height = CGImageGetHeight(cgImage);
+            if (width == 0 || height == 0)
+            {
+                CGImageRelease(cgImage);
+                continue;
+            }
+
+            size_t pixelCount = width * height;
+            size_t rgbaBytesPerRow = width * 4;
+            unsigned char *rgbaData = (unsigned char *)calloc(height, rgbaBytesPerRow);
+            if (!rgbaData)
+            {
+                CGImageRelease(cgImage);
+                continue;
+            }
+
+            CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+            CGContextRef ctx = CGBitmapContextCreate(rgbaData,
+                                                     width,
+                                                     height,
+                                                     8,
+                                                     rgbaBytesPerRow,
+                                                     colorSpace,
+                                                     kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+            CGColorSpaceRelease(colorSpace);
+            if (!ctx)
+            {
+                free(rgbaData);
+                CGImageRelease(cgImage);
+                continue;
+            }
+
+            // Composite over black background for radiographic images with alpha
+            CGContextSetRGBFillColor(ctx, 0.0, 0.0, 0.0, 1.0);
+            CGContextFillRect(ctx, CGRectMake(0, 0, width, height));
+            CGContextDrawImage(ctx, CGRectMake(0, 0, width, height), cgImage);
+            CGContextRelease(ctx);
+            CGImageRelease(cgImage);
+
+            BOOL isMonochrome = YES;
+            unsigned char minVal = 255;
+            unsigned char maxVal = 0;
+            for (size_t i = 0; i < pixelCount; i++)
+            {
+                unsigned char r = rgbaData[i * 4];
+                unsigned char g = rgbaData[i * 4 + 1];
+                unsigned char b = rgbaData[i * 4 + 2];
+                if (r != g || r != b)
+                {
+                    isMonochrome = NO;
+                    break;
+                }
+                if (r < minVal) minVal = r;
+                if (r > maxVal) maxVal = r;
+            }
+
+            unsigned char *pixelBuffer = NULL;
+            int spp = isMonochrome ? 1 : 3;
+            if (isMonochrome)
+            {
+                pixelBuffer = (unsigned char *)malloc(pixelCount);
+                if (pixelBuffer)
+                {
+                    for (size_t i = 0; i < pixelCount; i++)
+                        pixelBuffer[i] = rgbaData[i * 4];
+                }
+            }
+            else
+            {
+                pixelBuffer = (unsigned char *)malloc(pixelCount * 3);
+                if (pixelBuffer)
+                {
+                    for (size_t i = 0; i < pixelCount; i++)
+                    {
+                        pixelBuffer[i * 3]     = rgbaData[i * 4];
+                        pixelBuffer[i * 3 + 1] = rgbaData[i * 4 + 1];
+                        pixelBuffer[i * 3 + 2] = rgbaData[i * 4 + 2];
+                    }
+                }
+            }
+            free(rgbaData);
+
+            if (!pixelBuffer)
+                continue;
+
+            NSString *fileNameStem = [[path lastPathComponent] stringByDeletingPathExtension];
+            if (!fileNameStem.length)
+                fileNameStem = [path lastPathComponent];
+
+            DICOMExport *exporter = [[[DICOMExport alloc] init] autorelease];
+            [exporter setModalityAsSource:YES];
+            [exporter setSeriesNumber:1];
+            [exporter setSeriesDescription:fileNameStem];
+            [exporter setPixelData:pixelBuffer
+                   samplesPerPixel:spp
+                     bitsPerSample:8
+                             width:(long)width
+                            height:(long)height];
+            if (isMonochrome)
+            {
+                long ww = MAX(1L, (long)maxVal - (long)minVal);
+                long wl = ((long)minVal + (long)maxVal) / 2;
+                [exporter setDefaultWWWL:ww :wl];
+            }
+
+            NSMutableDictionary *meta = exporter.metaDataDict;
+            [meta setObject:(trimmedPatientName.length ? trimmedPatientName : @"Unassigned") forKey:@"patientsName"];
+            [meta setObject:(trimmedPatientID.length ? trimmedPatientID : @"LOCAL-XRAY") forKey:@"patientID"];
+            [meta setObject:(trimmedStudyDesc.length ? trimmedStudyDesc : fileNameStem) forKey:@"studyDescription"];
+            [meta setObject:effectiveModality forKey:@"modality"];
+            [meta setObject:importDate forKey:@"studyDate"];
+            [meta removeObjectForKey:@"patientsBirthdate"];
+            [meta removeObjectForKey:@"patientsSex"];
+
+            if (sharedStudyUID)
+                [meta setObject:sharedStudyUID forKey:@"studyUID"];
+
+            NSString *dstPath = [_database uniquePathForNewDataFileWithExtension:@"dcm"];
+            NSString *writtenPath = [exporter writeDCMFile:dstPath];
+            free(pixelBuffer);
+
+            if (writtenPath.length)
+            {
+                [createdDCMPaths addObject:writtenPath];
+            }
+        }
+    }
+
+    if (!createdDCMPaths.count)
+        return @[];
+
+    NSArray *addedObjectIDs = [_database addFilesAtPaths:createdDCMPaths
+                                       postNotifications:YES
+                                               dicomOnly:YES
+                                     rereadExistingItems:YES
+                                       generatedByOsiriX:YES
+                                           importedFiles:YES
+                                             returnArray:YES];
+
+    if (addedObjectIDs.count)
+    {
+        NSManagedObjectID *firstObjectID = [addedObjectIDs firstObject];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            DicomImage *img = (DicomImage *)[_database objectWithID:firstObjectID];
+            DicomStudy *study = img.series.study;
+            if (study)
+                [self selectThisStudy:study];
+        });
+    }
+
+    return addedObjectIDs ?: @[];
+}
+
+- (IBAction)importXRayImages:(id)sender
+{
+    NSOpenPanel *oPanel = [NSOpenPanel openPanel];
+    [self.window makeKeyAndOrderFront:sender];
+
+    [oPanel setTitle:NSLocalizedString(@"Import X-ray Images", nil)];
+    [oPanel setPrompt:NSLocalizedString(@"Import", nil)];
+    [oPanel setAllowsMultipleSelection:YES];
+    [oPanel setCanChooseDirectories:NO];
+    [oPanel setCanChooseFiles:YES];
+    [oPanel setAllowedFileTypes:@[@"png", @"jpg", @"jpeg", @"jfif", @"tif", @"tiff", @"bmp", @"webp", @"gif"]];
+
+    // Compact optional metadata accessory view
+    NSView *accessoryView = [[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 480, 74)] autorelease];
+
+    NSTextField *nameLabel = [[[NSTextField alloc] initWithFrame:NSMakeRect(12, 44, 88, 17)] autorelease];
+    [nameLabel setStringValue:NSLocalizedString(@"Patient Name:", nil)];
+    [nameLabel setBezeled:NO];
+    [nameLabel setDrawsBackground:NO];
+    [nameLabel setEditable:NO];
+    [nameLabel setSelectable:NO];
+    [nameLabel setAlignment:NSTextAlignmentRight];
+    [nameLabel setFont:[NSFont systemFontOfSize:11]];
+    [accessoryView addSubview:nameLabel];
+
+    NSTextField *patientNameField = [[[NSTextField alloc] initWithFrame:NSMakeRect(106, 41, 136, 22)] autorelease];
+    [patientNameField setPlaceholderString:NSLocalizedString(@"Unassigned", nil)];
+    [patientNameField setFont:[NSFont systemFontOfSize:11]];
+    [accessoryView addSubview:patientNameField];
+
+    NSTextField *idLabel = [[[NSTextField alloc] initWithFrame:NSMakeRect(250, 44, 72, 17)] autorelease];
+    [idLabel setStringValue:NSLocalizedString(@"Patient ID:", nil)];
+    [idLabel setBezeled:NO];
+    [idLabel setDrawsBackground:NO];
+    [idLabel setEditable:NO];
+    [idLabel setSelectable:NO];
+    [idLabel setAlignment:NSTextAlignmentRight];
+    [idLabel setFont:[NSFont systemFontOfSize:11]];
+    [accessoryView addSubview:idLabel];
+
+    NSTextField *patientIDField = [[[NSTextField alloc] initWithFrame:NSMakeRect(328, 41, 140, 22)] autorelease];
+    [patientIDField setPlaceholderString:@"LOCAL-XRAY"];
+    [patientIDField setFont:[NSFont systemFontOfSize:11]];
+    [accessoryView addSubview:patientIDField];
+
+    NSTextField *descLabel = [[[NSTextField alloc] initWithFrame:NSMakeRect(12, 14, 88, 17)] autorelease];
+    [descLabel setStringValue:NSLocalizedString(@"Description:", nil)];
+    [descLabel setBezeled:NO];
+    [descLabel setDrawsBackground:NO];
+    [descLabel setEditable:NO];
+    [descLabel setSelectable:NO];
+    [descLabel setAlignment:NSTextAlignmentRight];
+    [descLabel setFont:[NSFont systemFontOfSize:11]];
+    [accessoryView addSubview:descLabel];
+
+    NSTextField *studyDescField = [[[NSTextField alloc] initWithFrame:NSMakeRect(106, 11, 136, 22)] autorelease];
+    [studyDescField setPlaceholderString:NSLocalizedString(@"Filename", nil)];
+    [studyDescField setFont:[NSFont systemFontOfSize:11]];
+    [accessoryView addSubview:studyDescField];
+
+    NSTextField *modLabel = [[[NSTextField alloc] initWithFrame:NSMakeRect(250, 14, 72, 17)] autorelease];
+    [modLabel setStringValue:NSLocalizedString(@"Modality:", nil)];
+    [modLabel setBezeled:NO];
+    [modLabel setDrawsBackground:NO];
+    [modLabel setEditable:NO];
+    [modLabel setSelectable:NO];
+    [modLabel setAlignment:NSTextAlignmentRight];
+    [modLabel setFont:[NSFont systemFontOfSize:11]];
+    [accessoryView addSubview:modLabel];
+
+    NSPopUpButton *modalityPopup = [[[NSPopUpButton alloc] initWithFrame:NSMakeRect(326, 9, 144, 24) pullsDown:NO] autorelease];
+    [modalityPopup setFont:[NSFont systemFontOfSize:11]];
+    [modalityPopup addItemsWithTitles:@[@"DX (Digital X-Ray)", @"CR (Computed X-Ray)"]];
+    [accessoryView addSubview:modalityPopup];
+
+    [oPanel setAccessoryView:accessoryView];
+
+    [oPanel beginWithCompletionHandler:^(NSInteger result) {
+        if (result != NSModalResponseOK)
+            return;
+
+        NSArray *paths = [oPanel.URLs valueForKeyPath:@"path"];
+        NSString *selectedModality = ([modalityPopup indexOfSelectedItem] == 1) ? @"CR" : @"DX";
+        NSArray *imported = [self importRasterXRayImageFiles:paths
+                                                 patientName:[patientNameField stringValue]
+                                                   patientID:[patientIDField stringValue]
+                                            studyDescription:[studyDescField stringValue]
+                                                    modality:selectedModality];
+        if (!imported.count)
+        {
+            NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+            [alert setAlertStyle:NSAlertStyleWarning];
+            [alert setMessageText:NSLocalizedString(@"X-ray Image Import Failed", nil)];
+            [alert setInformativeText:NSLocalizedString(@"None of the selected PNG or JPEG files could be decoded into a DICOM study.", nil)];
+            [alert runModal];
+        }
     }];
 }
 
@@ -15050,6 +15410,7 @@ static NSArray*	openSubSeriesArray = nil;
             return NO;
         
         if( [menuItem action] == @selector(selectFilesAndFoldersToAdd:) ||
+           [menuItem action] == @selector(importXRayImages:) ||
            [menuItem action] == @selector(addURLToDatabase:) ||
            [menuItem action] == @selector(importRawData:))
             return NO;

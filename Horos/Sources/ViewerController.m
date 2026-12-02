@@ -65,6 +65,8 @@
 #import "AppController.h"
 #import "ToolbarPanel.h"
 #import "HorosUITheme.h"
+#import "HorosHangingProtocols.h"
+#import "HorosViewerMode.h"
 #import "ThumbnailsListPanel.h"
 #import "DCMView.h"
 #import "StudyView.h"
@@ -430,6 +432,10 @@ static int hotKeyToolCrossTable[] =
     -1,							//tDynAngle			27
     -1,                         //tCurvedROI        28
     -1,                         //tTAGT             29
+    -1,                         //tCTR              30
+    -1,                         //tBidirectional    31
+    -1,                         //tCobbAngle        32
+    -1,                         //tCurvedLine       33
 };
 
 + (ToolMode) getToolEquivalentToHotKey :(int) h
@@ -6932,6 +6938,10 @@ static ViewerController *draggedController = nil;
         case tDynAngle:
         case tAxis:
         case tTAGT:
+        case tCTR:
+        case tBidirectional:
+        case tCobbAngle:
+        case tCurvedLine:
             [self setROIToolTag: (ToolMode)tag];
             break;
             
@@ -7664,8 +7674,15 @@ static ViewerController *draggedController = nil;
            selector: @selector(updateImageView:)
                name: OsirixDCMUpdateCurrentImageNotification
              object: nil];
+    [nc addObserver: self
+           selector: @selector(horosViewerModeChanged:)
+               name: HorosViewerModeDidChangeNotification
+             object: nil];
     
     [seriesView setPixels:pixList[0] files:fileList[0] rois:roiList[0] firstImage:0 level:'i' reset:YES];	//[pixList[0] count]/2
+    [HorosViewerMode applyCurrentModeToROIToolMenu:[popupRoi menu]];
+    if ([HorosHangingProtocols isEnabled])
+        [HorosHangingProtocols applyBestProtocolToViewer:self];
     
     if( [[NSUserDefaults standardUserDefaults] boolForKey: @"RestoreLeftMouseTool"])
     {
@@ -13068,8 +13085,6 @@ static float oldsetww, oldsetwl;
                             [[roiList[ mIndex] objectAtIndex:i] addObjectsFromArray:array];
                             
                             for( ROI *r in array)
-                            {
-                                if( r.isAliased)
                                 {
                                     r.originalIndexForAlias = i;
                                     
@@ -13329,6 +13344,10 @@ static float oldsetww, oldsetwl;
         case tAxis:			filename = @"Axis";				break;
         case tDynAngle:		filename = @"DynamicAngle";		break;
         case tTAGT:         filename = @"PerpendicularLines";             break;
+        case tCTR:          filename = @"CardiothoracicRatio";            break;
+        case tBidirectional:filename = @"Bidirectional";                  break;
+        case tCobbAngle:    filename = @"CobbAngle";                      break;
+        case tCurvedLine:   filename = @"CurvedLine";                     break;
         default:;
     }
     
@@ -15192,6 +15211,13 @@ static float oldsetww, oldsetwl;
     //change default Tool if sent from Menu
     if ([sender isKindOfClass:[NSMenuItem class]])
         [self setDefaultTool:sender];
+}
+
+- (void) horosViewerModeChanged:(NSNotification *)note
+{
+    [HorosViewerMode applyCurrentModeToROIToolMenu:[popupRoi menu]];
+    if (![HorosViewerMode isToolAvailableInCurrentMode:[imageView currentTool]])
+        [imageView setCurrentTool:tWL];
 }
 
 

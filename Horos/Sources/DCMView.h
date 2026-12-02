@@ -90,7 +90,11 @@ typedef NS_ENUM(short, ToolMode)
 	tAxis,						//	26 
 	tDynAngle,					//	27
 	tCurvedROI,					//	28
-    tTAGT                       //  29
+    tTAGT,                      //  29
+    tCTR,                       //  30
+    tBidirectional,             //  31
+    tCobbAngle,                 //  32
+    tCurvedLine                 //  33
     ////////////////////////////////
     //tBall,                      //  30
     //tOvalAngle                  //  31

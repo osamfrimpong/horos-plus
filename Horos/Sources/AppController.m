@@ -47,6 +47,7 @@
 #import "ToolbarPanel.h"
 #import "ThumbnailsListPanel.h"
 #import "HorosUITheme.h"
+#import "HorosPlusFeatures.h"
 #import "AppController.h"
 #import "PreferencesWindowController.h"
 #import "BrowserController.h"
@@ -3487,6 +3488,7 @@ static BOOL initialized = NO;
 	unlink( "/tmp/kill_all_storescu");
 
     [HorosUITheme installAppearanceMenuInMainMenu];
+    [HorosPlusFeatures installMenusAndInitialize];
     [HorosUITheme refreshAllWindows];
 	
     [[[NSWorkspace sharedWorkspace] notificationCenter]

@@ -1892,6 +1892,25 @@
 		BF4108EB0B126C7800AAC648 /* DarkBox.m in Sources */ = {isa = PBXBuildFile; fileRef = BF4108E70B126C7800AAC648 /* DarkBox.m */; };
 		D4E5F6A12612020000000001 /* HorosUITheme.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000003 /* HorosUITheme.h */; };
 		D4E5F6A12612020000000002 /* HorosUITheme.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000004 /* HorosUITheme.m */; };
+		D4E5F6A1261202000000000B /* HorosHangingProtocols.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A1261202000000000A /* HorosHangingProtocols.h */; };
+		D4E5F6A1261202000000000D /* HorosHangingProtocols.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A1261202000000000C /* HorosHangingProtocols.m */; };
+		D4E5F6A1261202000000000F /* HorosViewerMode.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A1261202000000000E /* HorosViewerMode.h */; };
+		D4E5F6A12612020000000011 /* HorosViewerMode.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000010 /* HorosViewerMode.m */; };
+		D4E5F6A12612020000000013 /* HorosQuickOpenAndExport.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000012 /* HorosQuickOpenAndExport.h */; };
+		D4E5F6A12612020000000015 /* HorosQuickOpenAndExport.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000014 /* HorosQuickOpenAndExport.m */; };
+		D4E5F6A12612020000000017 /* HorosAnnotationInspectorController.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000016 /* HorosAnnotationInspectorController.h */; };
+		D4E5F6A12612020000000019 /* HorosAnnotationInspectorController.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000018 /* HorosAnnotationInspectorController.m */; };
+		D4E5F6A1261202000000001B /* HorosDicomWebClient.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A1261202000000001A /* HorosDicomWebClient.h */; };
+		D4E5F6A1261202000000001D /* HorosDicomWebClient.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A1261202000000001C /* HorosDicomWebClient.m */; };
+		D4E5F6A1261202000000001F /* HorosDicomWebWindowController.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A1261202000000001E /* HorosDicomWebWindowController.h */; };
+		D4E5F6A12612020000000021 /* HorosDicomWebWindowController.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000020 /* HorosDicomWebWindowController.m */; };
+		D4E5F6A12612020000000023 /* HorosAISegmentationController.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000022 /* HorosAISegmentationController.h */; };
+		D4E5F6A12612020000000025 /* HorosAISegmentationController.mm in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000024 /* HorosAISegmentationController.mm */; };
+		D4E5F6A12612020000000027 /* HorosPlusFeatures.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000026 /* HorosPlusFeatures.h */; };
+		D4E5F6A12612020000000029 /* HorosPlusFeatures.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000028 /* HorosPlusFeatures.m */; };
+		D4E5F6A1261202000000002B /* Bidirectional.pdf in Resources */ = {isa = PBXBuildFile; fileRef = D4E5F6A1261202000000002A /* Bidirectional.pdf */; };
+		D4E5F6A1261202000000002D /* CobbAngle.pdf in Resources */ = {isa = PBXBuildFile; fileRef = D4E5F6A1261202000000002C /* CobbAngle.pdf */; };
+		D4E5F6A1261202000000002F /* CurvedLine.pdf in Resources */ = {isa = PBXBuildFile; fileRef = D4E5F6A1261202000000002E /* CurvedLine.pdf */; };
 		BF432BCD09E313EF00AC322E /* DCMTKQueryNode.h in Headers */ = {isa = PBXBuildFile; fileRef = BF432BC709E313EE00AC322E /* DCMTKQueryNode.h */; };
 		BF432BCE09E313EF00AC322E /* DCMTKQueryNode.mm in Sources */ = {isa = PBXBuildFile; fileRef = BF432BC809E313EF00AC322E /* DCMTKQueryNode.mm */; };
 		BF432BDB09E31B9B00AC322E /* DCMTKStudyQueryNode.h in Headers */ = {isa = PBXBuildFile; fileRef = BF432BD509E31B9A00AC322E /* DCMTKStudyQueryNode.h */; };
@@ -2884,6 +2903,7 @@
 		CE97630208FABDA600E6F8B0 /* PaletteController.h in Headers */ = {isa = PBXBuildFile; fileRef = CE9762FE08FABDA600E6F8B0 /* PaletteController.h */; };
 		CE97630308FABDA600E6F8B0 /* PaletteController.m in Sources */ = {isa = PBXBuildFile; fileRef = CE9762FF08FABDA600E6F8B0 /* PaletteController.m */; };
 		CE995076183E05D60087E409 /* PerpendicularLines.pdf in Resources */ = {isa = PBXBuildFile; fileRef = CE995075183E05D60087E409 /* PerpendicularLines.pdf */; };
+		D1E2F3A4B5C6D7E8F9012346 /* CardiothoracicRatio.pdf in Resources */ = {isa = PBXBuildFile; fileRef = D1E2F3A4B5C6D7E8F9012345 /* CardiothoracicRatio.pdf */; };
 		CE99E890073AB4C500725ABC /* Photos.icns in Resources */ = {isa = PBXBuildFile; fileRef = CE99E88E073AB4C500725ABC /* Photos.icns */; };
 		CE9DD284086B35050058DD2A /* DicomStudy.m in Sources */ = {isa = PBXBuildFile; fileRef = CE9DD280086B35050058DD2A /* DicomStudy.m */; };
 		CE9DD285086B35050058DD2A /* DicomStudy.h in Headers */ = {isa = PBXBuildFile; fileRef = CE9DD281086B35050058DD2A /* DicomStudy.h */; };
@@ -4462,6 +4482,25 @@
 		BF4108E70B126C7800AAC648 /* DarkBox.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = DarkBox.m; sourceTree = "<group>"; };
 		D4E5F6A12612020000000003 /* HorosUITheme.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosUITheme.h; sourceTree = "<group>"; };
 		D4E5F6A12612020000000004 /* HorosUITheme.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosUITheme.m; sourceTree = "<group>"; };
+		D4E5F6A1261202000000000A /* HorosHangingProtocols.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosHangingProtocols.h; sourceTree = "<group>"; };
+		D4E5F6A1261202000000000C /* HorosHangingProtocols.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosHangingProtocols.m; sourceTree = "<group>"; };
+		D4E5F6A1261202000000000E /* HorosViewerMode.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosViewerMode.h; sourceTree = "<group>"; };
+		D4E5F6A12612020000000010 /* HorosViewerMode.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosViewerMode.m; sourceTree = "<group>"; };
+		D4E5F6A12612020000000012 /* HorosQuickOpenAndExport.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosQuickOpenAndExport.h; sourceTree = "<group>"; };
+		D4E5F6A12612020000000014 /* HorosQuickOpenAndExport.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosQuickOpenAndExport.m; sourceTree = "<group>"; };
+		D4E5F6A12612020000000016 /* HorosAnnotationInspectorController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosAnnotationInspectorController.h; sourceTree = "<group>"; };
+		D4E5F6A12612020000000018 /* HorosAnnotationInspectorController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosAnnotationInspectorController.m; sourceTree = "<group>"; };
+		D4E5F6A1261202000000001A /* HorosDicomWebClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosDicomWebClient.h; sourceTree = "<group>"; };
+		D4E5F6A1261202000000001C /* HorosDicomWebClient.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosDicomWebClient.m; sourceTree = "<group>"; };
+		D4E5F6A1261202000000001E /* HorosDicomWebWindowController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosDicomWebWindowController.h; sourceTree = "<group>"; };
+		D4E5F6A12612020000000020 /* HorosDicomWebWindowController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosDicomWebWindowController.m; sourceTree = "<group>"; };
+		D4E5F6A12612020000000022 /* HorosAISegmentationController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosAISegmentationController.h; sourceTree = "<group>"; };
+		D4E5F6A12612020000000024 /* HorosAISegmentationController.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = HorosAISegmentationController.mm; sourceTree = "<group>"; };
+		D4E5F6A12612020000000026 /* HorosPlusFeatures.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosPlusFeatures.h; sourceTree = "<group>"; };
+		D4E5F6A12612020000000028 /* HorosPlusFeatures.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosPlusFeatures.m; sourceTree = "<group>"; };
+		D4E5F6A1261202000000002A /* Bidirectional.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = Bidirectional.pdf; sourceTree = "<group>"; };
+		D4E5F6A1261202000000002C /* CobbAngle.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = CobbAngle.pdf; sourceTree = "<group>"; };
+		D4E5F6A1261202000000002E /* CurvedLine.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = CurvedLine.pdf; sourceTree = "<group>"; };
 		BF432BC709E313EE00AC322E /* DCMTKQueryNode.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DCMTKQueryNode.h; sourceTree = "<group>"; };
 		BF432BC809E313EF00AC322E /* DCMTKQueryNode.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = DCMTKQueryNode.mm; sourceTree = "<group>"; };
 		BF432BD509E31B9A00AC322E /* DCMTKStudyQueryNode.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DCMTKStudyQueryNode.h; sourceTree = "<group>"; };
@@ -5543,6 +5582,7 @@
 		CE9762FE08FABDA600E6F8B0 /* PaletteController.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = PaletteController.h; sourceTree = "<group>"; };
 		CE9762FF08FABDA600E6F8B0 /* PaletteController.m */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.objc; path = PaletteController.m; sourceTree = "<group>"; };
 		CE995075183E05D60087E409 /* PerpendicularLines.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = PerpendicularLines.pdf; sourceTree = "<group>"; };
+		D1E2F3A4B5C6D7E8F9012345 /* CardiothoracicRatio.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = CardiothoracicRatio.pdf; sourceTree = "<group>"; };
 		CE99E88E073AB4C500725ABC /* Photos.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Photos.icns; sourceTree = "<group>"; };
 		CE9C73490B34946B0062FCCC /* echoscu */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; name = echoscu; path = DCMTK/echoscu; sourceTree = BUILT_PRODUCTS_DIR; };
 		CE9DD280086B35050058DD2A /* DicomStudy.m */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.objc; path = DicomStudy.m; sourceTree = "<group>"; };
@@ -7116,6 +7156,22 @@
 				BF4108E70B126C7800AAC648 /* DarkBox.m */,
 				D4E5F6A12612020000000003 /* HorosUITheme.h */,
 				D4E5F6A12612020000000004 /* HorosUITheme.m */,
+				D4E5F6A1261202000000000A /* HorosHangingProtocols.h */,
+				D4E5F6A1261202000000000C /* HorosHangingProtocols.m */,
+				D4E5F6A1261202000000000E /* HorosViewerMode.h */,
+				D4E5F6A12612020000000010 /* HorosViewerMode.m */,
+				D4E5F6A12612020000000012 /* HorosQuickOpenAndExport.h */,
+				D4E5F6A12612020000000014 /* HorosQuickOpenAndExport.m */,
+				D4E5F6A12612020000000016 /* HorosAnnotationInspectorController.h */,
+				D4E5F6A12612020000000018 /* HorosAnnotationInspectorController.m */,
+				D4E5F6A1261202000000001A /* HorosDicomWebClient.h */,
+				D4E5F6A1261202000000001C /* HorosDicomWebClient.m */,
+				D4E5F6A1261202000000001E /* HorosDicomWebWindowController.h */,
+				D4E5F6A12612020000000020 /* HorosDicomWebWindowController.m */,
+				D4E5F6A12612020000000022 /* HorosAISegmentationController.h */,
+				D4E5F6A12612020000000024 /* HorosAISegmentationController.mm */,
+				D4E5F6A12612020000000026 /* HorosPlusFeatures.h */,
+				D4E5F6A12612020000000028 /* HorosPlusFeatures.m */,
 				BF00C95806F3F43900715191 /* DCMCursor.h */,
 				BF00C95906F3F43900715191 /* DCMCursor.m */,
 				7E172F540933CAE00057BCE8 /* DCMObjectDBImport.h */,
@@ -7403,6 +7459,10 @@
 				CE72D7C21263702500874EF6 /* Pause.pdf */,
 				B7CDAD010AB30E7600068D70 /* pdf.tif */,
 				CE995075183E05D60087E409 /* PerpendicularLines.pdf */,
+				D1E2F3A4B5C6D7E8F9012345 /* CardiothoracicRatio.pdf */,
+				D4E5F6A1261202000000002A /* Bidirectional.pdf */,
+				D4E5F6A1261202000000002C /* CobbAngle.pdf */,
+				D4E5F6A1261202000000002E /* CurvedLine.pdf */,
 				AB746742065938DB005838D5 /* Pencil.tif */,
 				AB9139B706839830006F3936 /* PIC.icns */,
 				ABBB6497063587B200D9531F /* Play.pdf */,
@@ -9604,6 +9664,14 @@
 				CE6692DA0AF545F90073D923 /* printView.h in Headers */,
 				BF4108EA0B126C7800AAC648 /* DarkBox.h in Headers */,
 				D4E5F6A12612020000000001 /* HorosUITheme.h in Headers */,
+				D4E5F6A1261202000000000B /* HorosHangingProtocols.h in Headers */,
+				D4E5F6A1261202000000000F /* HorosViewerMode.h in Headers */,
+				D4E5F6A12612020000000013 /* HorosQuickOpenAndExport.h in Headers */,
+				D4E5F6A12612020000000017 /* HorosAnnotationInspectorController.h in Headers */,
+				D4E5F6A1261202000000001B /* HorosDicomWebClient.h in Headers */,
+				D4E5F6A1261202000000001F /* HorosDicomWebWindowController.h in Headers */,
+				D4E5F6A12612020000000023 /* HorosAISegmentationController.h in Headers */,
+				D4E5F6A12612020000000027 /* HorosPlusFeatures.h in Headers */,
 				BF09B13F0B2E681D00AA97E2 /* OSIWindowController.h in Headers */,
 				ABC3E5530B330A58006704E3 /* DNDArrayController.h in Headers */,
 				ABC3E55B0B330A69006704E3 /* sourcesTableView.h in Headers */,
@@ -10408,6 +10476,10 @@
 				CE06475210F12DA500551AD9 /* PlayTemplate.png in Resources */,
 				A917F37D10F4F20C00344C5D /* CertSmallRoot.tif in Resources */,
 				CE995076183E05D60087E409 /* PerpendicularLines.pdf in Resources */,
+				D1E2F3A4B5C6D7E8F9012346 /* CardiothoracicRatio.pdf in Resources */,
+				D4E5F6A1261202000000002B /* Bidirectional.pdf in Resources */,
+				D4E5F6A1261202000000002D /* CobbAngle.pdf in Resources */,
+				D4E5F6A1261202000000002F /* CurvedLine.pdf in Resources */,
 				A917F37E10F4F20C00344C5D /* CertSmallStd.tif in Resources */,
 				AB10FA231129302A009EB238 /* PopUpArrows.png in Resources */,
 				59BDF106117EE61E007F1F2C /* PreferencesWindow.xib in Resources */,
@@ -11294,6 +11366,14 @@
 				CE6692DB0AF545F90073D923 /* printView.m in Sources */,
 				BF4108EB0B126C7800AAC648 /* DarkBox.m in Sources */,
 				D4E5F6A12612020000000002 /* HorosUITheme.m in Sources */,
+				D4E5F6A1261202000000000D /* HorosHangingProtocols.m in Sources */,
+				D4E5F6A12612020000000011 /* HorosViewerMode.m in Sources */,
+				D4E5F6A12612020000000015 /* HorosQuickOpenAndExport.m in Sources */,
+				D4E5F6A12612020000000019 /* HorosAnnotationInspectorController.m in Sources */,
+				D4E5F6A1261202000000001D /* HorosDicomWebClient.m in Sources */,
+				D4E5F6A12612020000000021 /* HorosDicomWebWindowController.m in Sources */,
+				D4E5F6A12612020000000025 /* HorosAISegmentationController.mm in Sources */,
+				D4E5F6A12612020000000029 /* HorosPlusFeatures.m in Sources */,
 				BF09B1400B2E681D00AA97E2 /* OSIWindowController.m in Sources */,
 				ABC3E5520B330A58006704E3 /* DNDArrayController.m in Sources */,
 				ABC3E55A0B330A69006704E3 /* sourcesTableView.m in Sources */,

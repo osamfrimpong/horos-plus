@@ -82,7 +82,11 @@ enum
 *	tLayerROI = Layer Overlay\n
 *	tAxis = Axis\n					
 *	tDynAngle = Dynamic Angle\n
-*   tTAGT = 2 paralles lines and 1 perpendicular line
+*   tTAGT = 2 paralles lines and 1 perpendicular line\n
+*   tCTR = Cardiothoracic Ratio (chest midline, cardiac margins, thoracic width)\n
+*   tBidirectional = Bidirectional / RECIST perpendicular long and short axes\n
+*   tCobbAngle = Cobb Angle between two endplate lines\n
+*   tCurvedLine = Smooth Catmull-Rom open guide curve
 */
 
 @interface ROI : NSObject <NSCoding, NSCopying>
@@ -457,4 +461,34 @@ enum
 -(NSMutableArray*) splineZPositions;
 
 - (void) setTexture: (unsigned char*) t width: (int) w height:(int) h;
+
++ (BOOL) calculateCardiothoracicRatioWithMidlineStart:(NSPoint) midStart
+                                           midlineEnd:(NSPoint) midEnd
+                                          cardiacLeft:(NSPoint) cardiacA
+                                         cardiacRight:(NSPoint) cardiacB
+                                         thoracicLeft:(NSPoint) thoracicA
+                                        thoracicRight:(NSPoint) thoracicB
+                                        pixelSpacingX:(double) spacingX
+                                        pixelSpacingY:(double) spacingY
+                                       cardiacArmAOut:(double*) armAOut
+                                       cardiacArmBOut:(double*) armBOut
+                                        heartWidthOut:(double*) heartWidthOut
+                                     thoracicWidthOut:(double*) thoracicWidthOut
+                                             ratioOut:(double*) ratioOut;
+- (BOOL) cardiothoracicRatioHeartWidth:(double*) heartWidth
+                         thoracicWidth:(double*) thoracicWidth
+                                 ratio:(double*) ratio;
+
++ (double) calculateCobbAngleLine1Start:(NSPoint) a1
+                               line1End:(NSPoint) b1
+                             line2Start:(NSPoint) a2
+                               line2End:(NSPoint) b2
+                          pixelSpacingX:(double) spacingX
+                          pixelSpacingY:(double) spacingY;
++ (NSArray*) smoothOpenCurvePoints:(NSArray*) rawPoints samplesPerSegment:(NSUInteger) samples;
++ (RGBColor) defaultCurvedLineRGBColor;
++ (float) defaultCurvedLineThickness;
++ (void) setDefaultCurvedLineHexColor:(NSString*) hex;
++ (void) setDefaultCurvedLineThickness:(float) width;
+- (NSString*) summaryMeasurementString;
 @end

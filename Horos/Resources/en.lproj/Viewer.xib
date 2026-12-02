@@ -486,6 +486,30 @@
                                         <action selector="setROITool:" target="-2" id="2GJ-bT-5LE"/>
                                     </connections>
                                 </menuItem>
+                                <menuItem title="Cardiothoracic Ratio" tag="30" id="CTR-Mnu-001" userLabel="Menu Item - Cardiothoracic Ratio">
+                                    <modifierMask key="keyEquivalentModifierMask"/>
+                                    <connections>
+                                        <action selector="setROITool:" target="-2" id="CTR-Act-001"/>
+                                    </connections>
+                                </menuItem>
+                                <menuItem title="Bidirectional / RECIST" tag="31" id="BID-Mnu-001" userLabel="Menu Item - Bidirectional">
+                                    <modifierMask key="keyEquivalentModifierMask"/>
+                                    <connections>
+                                        <action selector="setROITool:" target="-2" id="BID-Act-001"/>
+                                    </connections>
+                                </menuItem>
+                                <menuItem title="Cobb Angle" tag="32" id="COB-Mnu-001" userLabel="Menu Item - Cobb Angle">
+                                    <modifierMask key="keyEquivalentModifierMask"/>
+                                    <connections>
+                                        <action selector="setROITool:" target="-2" id="COB-Act-001"/>
+                                    </connections>
+                                </menuItem>
+                                <menuItem title="Curved Line" tag="33" id="CRV-Mnu-001" userLabel="Menu Item - Curved Line">
+                                    <modifierMask key="keyEquivalentModifierMask"/>
+                                    <connections>
+                                        <action selector="setROITool:" target="-2" id="CRV-Act-001"/>
+                                    </connections>
+                                </menuItem>
                                 <menuItem isSeparatorItem="YES" title="Dynamic Angle" state="on" id="2006">
                                     <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                                 </menuItem>

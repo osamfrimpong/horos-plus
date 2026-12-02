@@ -196,6 +196,17 @@
                                                 </binding>
                                             </connections>
                                         </menuItem>
+                                        <menuItem title="Import X-ray Images (PNG, JPEG)..." id="XRay-Imp-001">
+                                            <modifierMask key="keyEquivalentModifierMask"/>
+                                            <connections>
+                                                <action selector="importXRayImages:" target="898" id="XRay-Act-001"/>
+                                                <binding destination="898" name="enabled" keyPath="database.isReadOnly" id="XRay-Bnd-001">
+                                                    <dictionary key="options">
+                                                        <string key="NSValueTransformerName">NSNegateBoolean</string>
+                                                    </dictionary>
+                                                </binding>
+                                            </connections>
+                                        </menuItem>
                                         <menuItem title="Import Image from URL..." id="11470">
                                             <modifierMask key="keyEquivalentModifierMask"/>
                                             <connections>

@@ -498,6 +498,244 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
     return NSMakePoint( x, y);
 }
 
+static NSPoint HorosCTRProjectPointOntoLine(NSPoint p, NSPoint a, NSPoint b)
+{
+    double dx = b.x - a.x;
+    double dy = b.y - a.y;
+    double lenSq = dx * dx + dy * dy;
+    if (lenSq <= 1e-9)
+        return NSMakePoint(a.x, p.y);
+    double t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq;
+    return NSMakePoint(a.x + t * dx, a.y + t * dy);
+}
+
+static NSPoint HorosCTRSnapPerpendicularToMidline(NSPoint pt, NSPoint anchor, NSPoint midStart, NSPoint midEnd)
+{
+    double mx = midEnd.x - midStart.x;
+    double my = midEnd.y - midStart.y;
+    double mLen = hypot(mx, my);
+    double ux = (mLen > 1e-9) ? (mx / mLen) : 0.0;
+    double uy = (mLen > 1e-9) ? (my / mLen) : 1.0;
+    double px = -uy;
+    double py = ux;
+    double proj = (pt.x - anchor.x) * px + (pt.y - anchor.y) * py;
+    return NSMakePoint(anchor.x + proj * px, anchor.y + proj * py);
+}
+
++ (BOOL) calculateCardiothoracicRatioWithMidlineStart:(NSPoint) midStart
+                                           midlineEnd:(NSPoint) midEnd
+                                          cardiacLeft:(NSPoint) cardiacA
+                                         cardiacRight:(NSPoint) cardiacB
+                                         thoracicLeft:(NSPoint) thoracicA
+                                        thoracicRight:(NSPoint) thoracicB
+                                        pixelSpacingX:(double) spacingX
+                                        pixelSpacingY:(double) spacingY
+                                       cardiacArmAOut:(double*) armAOut
+                                       cardiacArmBOut:(double*) armBOut
+                                        heartWidthOut:(double*) heartWidthOut
+                                     thoracicWidthOut:(double*) thoracicWidthOut
+                                             ratioOut:(double*) ratioOut
+{
+    BOOL calibrated = (spacingX > 0.0 && spacingY > 0.0);
+    double sx = calibrated ? (spacingX / 10.0) : 1.0;
+    double sy = calibrated ? (spacingY / 10.0) : 1.0;
+
+    double mx = (midEnd.x - midStart.x) * sx;
+    double my = (midEnd.y - midStart.y) * sy;
+    double mLen = hypot(mx, my);
+    double ux = (mLen > 1e-9) ? (mx / mLen) : 0.0;
+    double uy = (mLen > 1e-9) ? (my / mLen) : 1.0;
+
+    double armA = fabs((cardiacA.x - midStart.x) * sx * (-uy) + (cardiacA.y - midStart.y) * sy * ux);
+    double armB = fabs((cardiacB.x - midStart.x) * sx * (-uy) + (cardiacB.y - midStart.y) * sy * ux);
+    double heartWidth = armA + armB;
+    double thoracicWidth = fabs((thoracicB.x - thoracicA.x) * sx * (-uy) + (thoracicB.y - thoracicA.y) * sy * ux);
+
+    if (!isfinite(heartWidth) || !isfinite(thoracicWidth) || thoracicWidth <= 1e-9)
+        return NO;
+
+    double ratio = heartWidth / thoracicWidth;
+    if (armAOut) *armAOut = armA;
+    if (armBOut) *armBOut = armB;
+    if (heartWidthOut) *heartWidthOut = heartWidth;
+    if (thoracicWidthOut) *thoracicWidthOut = thoracicWidth;
+    if (ratioOut) *ratioOut = ratio;
+    return YES;
+}
+
+- (BOOL) cardiothoracicRatioHeartWidth:(double*) heartWidth
+                         thoracicWidth:(double*) thoracicWidth
+                                 ratio:(double*) ratio
+{
+    if (type != tCTR || [points count] < 6)
+        return NO;
+
+    return [ROI calculateCardiothoracicRatioWithMidlineStart:[[points objectAtIndex:0] point]
+                                                  midlineEnd:[[points objectAtIndex:1] point]
+                                                 cardiacLeft:[[points objectAtIndex:2] point]
+                                                cardiacRight:[[points objectAtIndex:3] point]
+                                                thoracicLeft:[[points objectAtIndex:4] point]
+                                               thoracicRight:[[points objectAtIndex:5] point]
+                                               pixelSpacingX:pixelSpacingX
+                                               pixelSpacingY:pixelSpacingY
+                                              cardiacArmAOut:NULL
+                                              cardiacArmBOut:NULL
+                                               heartWidthOut:heartWidth
+                                            thoracicWidthOut:thoracicWidth
+                                                    ratioOut:ratio];
+}
+
++ (double) calculateCobbAngleLine1Start:(NSPoint) a1
+                               line1End:(NSPoint) b1
+                             line2Start:(NSPoint) a2
+                               line2End:(NSPoint) b2
+                          pixelSpacingX:(double) spacingX
+                          pixelSpacingY:(double) spacingY
+{
+    BOOL calibrated = (spacingX > 0.0 && spacingY > 0.0);
+    double sx = calibrated ? spacingX : 1.0;
+    double sy = calibrated ? spacingY : 1.0;
+    double v1x = (b1.x - a1.x) * sx, v1y = (b1.y - a1.y) * sy;
+    double v2x = (b2.x - a2.x) * sx, v2y = (b2.y - a2.y) * sy;
+    double len1 = hypot(v1x, v1y);
+    double len2 = hypot(v2x, v2y);
+    if (len1 <= 1e-9 || len2 <= 1e-9)
+        return 0.0;
+    double cosVal = fabs((v1x * v2x + v1y * v2y) / (len1 * len2));
+    if (cosVal > 1.0) cosVal = 1.0;
+    return acos(cosVal) * (180.0 / M_PI);
+}
+
++ (NSArray*) smoothOpenCurvePoints:(NSArray*) rawPoints samplesPerSegment:(NSUInteger) samples
+{
+    NSUInteger n = [rawPoints count];
+    if (n < 3)
+        return rawPoints ? [NSArray arrayWithArray:rawPoints] : @[];
+    NSUInteger s = MAX((NSUInteger)1, samples);
+    NSMutableArray *out = [NSMutableArray arrayWithCapacity:(n - 1) * s + 1];
+    for (NSUInteger i = 0; i + 1 < n; i++)
+    {
+        NSPoint p0 = [[rawPoints objectAtIndex:(i > 0 ? i - 1 : 0)] point];
+        NSPoint p1 = [[rawPoints objectAtIndex:i] point];
+        NSPoint p2 = [[rawPoints objectAtIndex:i + 1] point];
+        NSPoint p3 = [[rawPoints objectAtIndex:MIN(n - 1, i + 2)] point];
+        for (NSUInteger k = 0; k < s; k++)
+        {
+            double t = (double)k / (double)s;
+            double t2 = t * t;
+            double t3 = t2 * t;
+            double x = 0.5 * ((2.0 * p1.x) + (-p0.x + p2.x) * t + (2.0 * p0.x - 5.0 * p1.x + 4.0 * p2.x - p3.x) * t2 + (-p0.x + 3.0 * p1.x - 3.0 * p2.x + p3.x) * t3);
+            double y = 0.5 * ((2.0 * p1.y) + (-p0.y + p2.y) * t + (2.0 * p0.y - 5.0 * p1.y + 4.0 * p2.y - p3.y) * t2 + (-p0.y + 3.0 * p1.y - 3.0 * p2.y + p3.y) * t3);
+            [out addObject:[MyPoint point:NSMakePoint(x, y)]];
+        }
+    }
+    [out addObject:[MyPoint point:[[rawPoints lastObject] point]]];
+    return out;
+}
+
++ (RGBColor) defaultCurvedLineRGBColor
+{
+    NSString *hex = [[NSUserDefaults standardUserDefaults] stringForKey:@"HorosCurvedLineColorHex"];
+    if (!hex.length)
+        hex = @"#67e8f9";
+    unsigned int rgbVal = 0x67e8f9;
+    NSString *clean = [hex hasPrefix:@"#"] ? [hex substringFromIndex:1] : hex;
+    [[NSScanner scannerWithString:clean] scanHexInt:&rgbVal];
+    RGBColor c;
+    c.red   = (unsigned short)(((rgbVal >> 16) & 0xFF) * 257);
+    c.green = (unsigned short)(((rgbVal >> 8) & 0xFF) * 257);
+    c.blue  = (unsigned short)((rgbVal & 0xFF) * 257);
+    return c;
+}
+
++ (float) defaultCurvedLineThickness
+{
+    float w = [[NSUserDefaults standardUserDefaults] floatForKey:@"HorosCurvedLineWidth"];
+    return (w >= 1.0f && w <= 6.0f) ? w : 2.0f;
+}
+
++ (void) setDefaultCurvedLineHexColor:(NSString*) hex
+{
+    if (hex.length)
+        [[NSUserDefaults standardUserDefaults] setObject:hex forKey:@"HorosCurvedLineColorHex"];
+}
+
++ (void) setDefaultCurvedLineThickness:(float) width
+{
+    float clamped = MAX(1.0f, MIN(6.0f, width));
+    [[NSUserDefaults standardUserDefaults] setFloat:clamped forKey:@"HorosCurvedLineWidth"];
+}
+
+- (NSString*) summaryMeasurementString
+{
+    BOOL calibrated = (pixelSpacingX > 0.0 && pixelSpacingY > 0.0);
+    switch (type)
+    {
+        case tCTR: {
+            double h = 0, t = 0, r = 0;
+            if ([self cardiothoracicRatioHeartWidth:&h thoracicWidth:&t ratio:&r])
+            {
+                if (calibrated)
+                    return [NSString stringWithFormat:@"CTR %.1f%% · %@ / %@", r * 100.0, [ROI formattedLength:(float)h], [ROI formattedLength:(float)t]];
+                return [NSString stringWithFormat:@"CTR %.1f%% · %.1f / %.1f px", r * 100.0, h, t];
+            }
+            return @"CTR (incomplete)";
+        }
+        case tBidirectional: {
+            if ([points count] >= 4)
+            {
+                float l = [self MesureLength:nil pointA:[[points objectAtIndex:0] point] pointB:[[points objectAtIndex:1] point]];
+                float s = [self MesureLength:nil pointA:[[points objectAtIndex:2] point] pointB:[[points objectAtIndex:3] point]];
+                if (calibrated)
+                    return [NSString stringWithFormat:@"%@ × %@", [ROI formattedLength:l], [ROI formattedLength:s]];
+                return [NSString stringWithFormat:@"%.1f × %.1f px", l, s];
+            }
+            return @"Bidirectional";
+        }
+        case tCobbAngle: {
+            if ([points count] >= 4)
+            {
+                double deg = [ROI calculateCobbAngleLine1Start:[[points objectAtIndex:0] point]
+                                                      line1End:[[points objectAtIndex:1] point]
+                                                    line2Start:[[points objectAtIndex:2] point]
+                                                      line2End:[[points objectAtIndex:3] point]
+                                                 pixelSpacingX:pixelSpacingX
+                                                 pixelSpacingY:pixelSpacingY];
+                return [NSString stringWithFormat:@"Cobb %.1f°", deg];
+            }
+            return @"Cobb Angle";
+        }
+        case tCurvedLine: {
+            NSArray *smoothed = [ROI smoothOpenCurvePoints:points samplesPerSegment:8];
+            float total = 0.0f;
+            for (NSUInteger i = 0; i + 1 < [smoothed count]; i++)
+                total += [self MesureLength:nil pointA:[[smoothed objectAtIndex:i] point] pointB:[[smoothed objectAtIndex:i + 1] point]];
+            return calibrated ? [ROI formattedLength:total] : [NSString stringWithFormat:@"%.1f px", total];
+        }
+        case tMesure: {
+            if ([points count] >= 2)
+            {
+                float l = [self MesureLength:nil];
+                return calibrated ? [ROI formattedLength:l] : [NSString stringWithFormat:@"%.1f px", l];
+            }
+            return @"Length";
+        }
+        case tAngle: {
+            if ([points count] >= 3)
+            {
+                float a = [self Angle:[[points objectAtIndex:0] point] :[[points objectAtIndex:1] point] :[[points objectAtIndex:2] point]];
+                return [NSString stringWithFormat:@"%.1f°", a];
+            }
+            return @"Angle";
+        }
+        default: {
+            if (textualBoxLine2.length)
+                return textualBoxLine2;
+            return @"";
+        }
+    }
+}
+
 +(NSPoint) positionAtDistance: (float) distance inPolygon:(NSArray*) points
 {
 	int i = 0;
@@ -1458,11 +1696,16 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
 		if( type == tText) thickness = ROITextThickness;
 		else if( type == tArrow) thickness = ROIArrowThickness;
 		else if( type == tPlain) thickness = ROIRegionThickness;
+		else if( type == tCurvedLine) thickness = [ROI defaultCurvedLineThickness];
 		else thickness = ROIThickness;
 		
 		opacity = ROIOpacity;
         
-        if ([[NSUserDefaults standardUserDefaults] boolForKey: @"ROIColorRotation"] == YES)
+        if (type == tCurvedLine)
+        {
+            color = [ROI defaultCurvedLineRGBColor];
+        }
+        else if ([[NSUserDefaults standardUserDefaults] boolForKey: @"ROIColorRotation"] == YES)
         {
             color = colorRotationTable[globalColorRotationState++ % 10];
         }
@@ -1865,6 +2108,10 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
 		case tOPolygon:
 		case tPencil:
         case tTAGT:
+        case tCTR:
+        case tBidirectional:
+        case tCobbAngle:
+        case tCurvedLine:
 		
 			xmin = xmax = [[points objectAtIndex:0] x];
 			ymin = ymax = [[points objectAtIndex:0] y];
@@ -2311,6 +2558,81 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
 			}
 			break;
 
+            case tCTR:
+            {
+                float distance = FLT_MAX;
+                if ([points count] >= 2)
+                {
+                    NSPoint m0 = [[points objectAtIndex:0] point];
+                    NSPoint m1 = [[points objectAtIndex:1] point];
+                    [self DistancePointLine:pt :m0 :m1 :&distance];
+                    if (distance * scale < neighborhoodRad / 2)
+                        imode = ROI_selected;
+
+                    if (imode == ROI_sleep && [points count] >= 4)
+                    {
+                        NSPoint c0 = [[points objectAtIndex:2] point];
+                        NSPoint c1 = [[points objectAtIndex:3] point];
+                        NSPoint f0 = HorosCTRProjectPointOntoLine(c0, m0, m1);
+                        NSPoint f1 = HorosCTRProjectPointOntoLine(c1, m0, m1);
+                        [self DistancePointLine:pt :c0 :f0 :&distance];
+                        if (distance * scale < neighborhoodRad / 2)
+                            imode = ROI_selected;
+                        if (imode == ROI_sleep)
+                        {
+                            [self DistancePointLine:pt :c1 :f1 :&distance];
+                            if (distance * scale < neighborhoodRad / 2)
+                                imode = ROI_selected;
+                        }
+                    }
+
+                    if (imode == ROI_sleep && [points count] >= 6)
+                    {
+                        NSPoint t0 = [[points objectAtIndex:4] point];
+                        NSPoint t1 = [[points objectAtIndex:5] point];
+                        [self DistancePointLine:pt :t0 :t1 :&distance];
+                        if (distance * scale < neighborhoodRad / 2)
+                            imode = ROI_selected;
+                    }
+                }
+            }
+            break;
+
+            case tBidirectional:
+            case tCobbAngle:
+            {
+                float distance = FLT_MAX;
+                if ([points count] >= 2)
+                {
+                    [self DistancePointLine:pt :[[points objectAtIndex:0] point] :[[points objectAtIndex:1] point] :&distance];
+                    if (distance * scale < neighborhoodRad / 2)
+                        imode = ROI_selected;
+                }
+                if (imode == ROI_sleep && [points count] >= 4)
+                {
+                    [self DistancePointLine:pt :[[points objectAtIndex:2] point] :[[points objectAtIndex:3] point] :&distance];
+                    if (distance * scale < neighborhoodRad / 2)
+                        imode = ROI_selected;
+                }
+            }
+            break;
+
+            case tCurvedLine:
+            {
+                float distance = FLT_MAX;
+                NSArray *smoothed = [ROI smoothOpenCurvePoints:points samplesPerSegment:8];
+                for (NSUInteger i = 0; i + 1 < [smoothed count]; i++)
+                {
+                    [self DistancePointLine:pt :[[smoothed objectAtIndex:i] point] :[[smoothed objectAtIndex:i + 1] point] :&distance];
+                    if (distance * scale < neighborhoodRad / 2)
+                    {
+                        imode = ROI_selected;
+                        break;
+                    }
+                }
+            }
+            break;
+
 //			case tCPolygon:
 //			case tPencil:
 //			{
@@ -2409,6 +2731,10 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
 			case tOPolygon:
 			case tPencil:
             case tTAGT:
+            case tCTR:
+            case tBidirectional:
+            case tCobbAngle:
+            case tCurvedLine:
 			{
                 if( mode != ROI_selectedModify)
                     selectedModifyPoint = -1;
@@ -2486,6 +2812,10 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
 		case tOPolygon:
 		case tPencil:
         case tTAGT:
+        case tCTR:
+        case tBidirectional:
+        case tCobbAngle:
+        case tCurvedLine:
 		{
 			for( int i = 0 ; i < [points count]; i++ )
 			{
@@ -2647,6 +2977,65 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
 		
 		return NO;
 	}
+    else if(type == tCTR)
+    {
+        if ([points count] < 6)
+        {
+            mypt = [[MyPoint alloc] initWithPoint: pt];
+            [points addObject: mypt];
+            [mypt release];
+
+            mypt = [[MyPoint alloc] initWithPoint: pt];
+            [points addObject: mypt];
+            [mypt release];
+
+            clickPoint = pt;
+            mode = ROI_drawing;
+            return YES;
+        }
+        mode = ROI_selected;
+        return NO;
+    }
+    else if(type == tBidirectional)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            mypt = [[MyPoint alloc] initWithPoint: pt];
+            [points addObject: mypt];
+            [mypt release];
+        }
+        clickPoint = pt;
+        mode = ROI_drawing;
+        return NO;
+    }
+    else if(type == tCobbAngle)
+    {
+        if ([points count] < 4)
+        {
+            mypt = [[MyPoint alloc] initWithPoint: pt];
+            [points addObject: mypt];
+            [mypt release];
+
+            mypt = [[MyPoint alloc] initWithPoint: pt];
+            [points addObject: mypt];
+            [mypt release];
+
+            clickPoint = pt;
+            mode = ROI_drawing;
+            return YES;
+        }
+        mode = ROI_selected;
+        return NO;
+    }
+    else if(type == tCurvedLine)
+    {
+        mypt = [[MyPoint alloc] initWithPoint: pt];
+        [points addObject: mypt];
+        [mypt release];
+        clickPoint = pt;
+        mode = ROI_drawing;
+        return NO;
+    }
 //	else if (type == tPencil)
 //	{
 //		mode = ROI_selected;
@@ -2947,6 +3336,17 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
         
             [points replaceObjectAtIndex: 2 withObject: [MyPoint point: [ROI segmentDistToPoint: [[points objectAtIndex: 4] point] :[[points objectAtIndex: 5] point] :[[points objectAtIndex: 3] point]]]];
         break;
+        case tCTR:
+            if ([points count] < 6) return NO;
+        break;
+        case tBidirectional:
+        case tCobbAngle:
+            if ([points count] < 4) return NO;
+            if (hypot([[points objectAtIndex:1] x] - [[points objectAtIndex:0] x], [[points objectAtIndex:1] y] - [[points objectAtIndex:0] y]) < 0.2) return NO;
+        break;
+        case tCurvedLine:
+            if ([points count] < 2) return NO;
+        break;
         default:;
 	}
 	
@@ -2984,6 +3384,10 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
 			case tPencil:
 			case tLayerROI:
             case tTAGT:
+            case tCTR:
+            case tBidirectional:
+            case tCobbAngle:
+            case tCurvedLine:
 				for( int i = 0; i < [points count]; i++) [[points objectAtIndex: i] move: offset.x : offset.y];
 			break;
 			
@@ -3021,7 +3425,7 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
 	
 	previousPoint.x = previousPoint.y = -1000;
 	
-	if( type == tOval || type == tROI || type == tText || type == tArrow || type == tMesure || type == tPencil || type == t2DPoint || type == tPlain)
+	if( type == tOval || type == tROI || type == tText || type == tArrow || type == tMesure || type == tPencil || type == t2DPoint || type == tPlain || type == tBidirectional || type == tCurvedLine)
 	{
 		[self reduceTextureIfPossible];
 		
@@ -3033,6 +3437,46 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
 			
 			mode = ROI_selected;
 			return NO;
+		}
+	}
+	else if( type == tCTR || type == tCobbAngle)
+	{
+		if( mode == ROI_drawing)
+		{
+			NSUInteger requiredPoints = (type == tCTR) ? 6 : 4;
+			NSUInteger count = [points count];
+			if( count >= 2)
+			{
+				NSPoint pStart = [[points objectAtIndex:count - 2] point];
+				NSPoint pEnd = [[points objectAtIndex:count - 1] point];
+				double segDist = hypot(pEnd.x - pStart.x, pEnd.y - pStart.y);
+				double minDrag = 1.0 / MAX((double)scaleValue, 0.1);
+				if( segDist < minDrag)
+				{
+					[points removeLastObject];
+					[points removeLastObject];
+					if( [points count] == 0)
+					{
+						mode = ROI_sleep;
+						return NO;
+					}
+					return YES;
+				}
+			}
+
+			rtotal = -1;
+			Brtotal = -1;
+			if( [points count] >= requiredPoints)
+			{
+				mode = ROI_selected;
+				[[NSNotificationCenter defaultCenter] postNotificationName: OsirixROIChangeNotification object:self userInfo: [NSDictionary dictionaryWithObjectsAndKeys:@"mouseUp", @"action", nil]];
+				return NO;
+			}
+			return YES;
+		}
+		else if( mode == ROI_selectedModify)
+		{
+			mode = ROI_selected;
 		}
 	}
 	else
@@ -3520,12 +3964,13 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
 					break;
 			}
 		}
-		else if( type == tPencil )
+		else if( type == tPencil || type == tCurvedLine )
 		{
 			switch( mode)
 			{
 				case ROI_drawing:
-				if( [[points lastObject] isNearToPoint: pt : scale/(thickness*backingScaleFactor) :[[curView curDCM] pixelRatio]] == NO)
+				if( (type == tCurvedLine && hypot(pt.x - [[points lastObject] x], pt.y - [[points lastObject] y]) >= (4.0 / MAX((double)scale, 0.1))) ||
+                    (type == tPencil && [[points lastObject] isNearToPoint: pt : scale/(thickness*backingScaleFactor) :[[curView curDCM] pixelRatio]] == NO))
 				{
 					MyPoint *mypt = [[MyPoint alloc] initWithPoint: pt];
 				
@@ -3582,6 +4027,33 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
                             [[points lastObject] setPoint: last];
                         }
                     }
+                    else if( type == tCTR)
+                    {
+                        NSUInteger count = [points count];
+                        if( count == 2 && !(modifier & NSShiftKeyMask))
+                        {
+                            NSPoint first = [[points objectAtIndex:0] point];
+                            [[points lastObject] setPoint:NSMakePoint(first.x, pt.y)];
+                        }
+                        else if( count == 6 && !(modifier & NSShiftKeyMask))
+                        {
+                            NSPoint m0 = [[points objectAtIndex:0] point];
+                            NSPoint m1 = [[points objectAtIndex:1] point];
+                            NSPoint anchor = [[points objectAtIndex:4] point];
+                            [[points lastObject] setPoint:HorosCTRSnapPerpendicularToMidline(pt, anchor, m0, m1)];
+                        }
+                    }
+                    else if( type == tBidirectional && [points count] >= 4)
+                    {
+                        NSPoint p0 = [[points objectAtIndex:0] point];
+                        NSPoint p1 = pt;
+                        [[points objectAtIndex:1] setPoint:p1];
+                        NSPoint mid = NSMakePoint((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5);
+                        double dx = p1.x - p0.x, dy = p1.y - p0.y;
+                        double nx = -dy * 0.25, ny = dx * 0.25;
+                        [[points objectAtIndex:2] setPoint:NSMakePoint(mid.x - nx, mid.y - ny)];
+                        [[points objectAtIndex:3] setPoint:NSMakePoint(mid.x + nx, mid.y + ny)];
+                    }
                     
 					rtotal = -1;
 					Brtotal = -1;
@@ -3613,6 +4085,53 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
                                     last.x = first.x;
                                 
                                 [[points objectAtIndex: selectedModifyPoint] setPoint: last];
+                            }
+                        }
+                        else if( type == tCTR && [points count] >= 6 && !(modifier & NSShiftKeyMask))
+                        {
+                            if( selectedModifyPoint == 0 || selectedModifyPoint == 1)
+                            {
+                                NSPoint other = [[points objectAtIndex:(selectedModifyPoint == 0 ? 1 : 0)] point];
+                                [[points objectAtIndex:selectedModifyPoint] setPoint:NSMakePoint(other.x, pt.y)];
+                            }
+                            else if( selectedModifyPoint == 4 || selectedModifyPoint == 5)
+                            {
+                                NSPoint m0 = [[points objectAtIndex:0] point];
+                                NSPoint m1 = [[points objectAtIndex:1] point];
+                                NSPoint other = [[points objectAtIndex:(selectedModifyPoint == 4 ? 5 : 4)] point];
+                                [[points objectAtIndex:selectedModifyPoint] setPoint:HorosCTRSnapPerpendicularToMidline(pt, other, m0, m1)];
+                            }
+                        }
+                        else if( type == tBidirectional && [points count] >= 4 && !(modifier & NSShiftKeyMask))
+                        {
+                            NSPoint p0 = [[points objectAtIndex:0] point];
+                            NSPoint p1 = [[points objectAtIndex:1] point];
+                            double lx = p1.x - p0.x, ly = p1.y - p0.y;
+                            double lLen = hypot(lx, ly);
+                            if (lLen > 1e-6)
+                            {
+                                double ux = lx / lLen, uy = ly / lLen;
+                                double nx = -uy, ny = ux;
+                                if (selectedModifyPoint == 2 || selectedModifyPoint == 3)
+                                {
+                                    NSPoint other = [[points objectAtIndex:(selectedModifyPoint == 2 ? 3 : 2)] point];
+                                    double tAlong = ((pt.x - p0.x) * ux + (pt.y - p0.y) * uy) / lLen;
+                                    tAlong = MAX(0.05, MIN(0.95, tAlong));
+                                    NSPoint center = NSMakePoint(p0.x + tAlong * lx, p0.y + tAlong * ly);
+                                    double dSelf = (pt.x - center.x) * nx + (pt.y - center.y) * ny;
+                                    double dOther = (other.x - center.x) * nx + (other.y - center.y) * ny;
+                                    [[points objectAtIndex:selectedModifyPoint] setPoint:NSMakePoint(center.x + dSelf * nx, center.y + dSelf * ny)];
+                                    [[points objectAtIndex:(selectedModifyPoint == 2 ? 3 : 2)] setPoint:NSMakePoint(center.x + dOther * nx, center.y + dOther * ny)];
+                                }
+                                else if (selectedModifyPoint == 0 || selectedModifyPoint == 1)
+                                {
+                                    NSPoint s0 = [[points objectAtIndex:2] point];
+                                    NSPoint s1 = [[points objectAtIndex:3] point];
+                                    double halfShort = hypot(s1.x - s0.x, s1.y - s0.y) * 0.5;
+                                    NSPoint mid = NSMakePoint((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5);
+                                    [[points objectAtIndex:2] setPoint:NSMakePoint(mid.x - nx * halfShort, mid.y - ny * halfShort)];
+                                    [[points objectAtIndex:3] setPoint:NSMakePoint(mid.x + nx * halfShort, mid.y + ny * halfShort)];
+                                }
                             }
                         }
                     }
@@ -3840,6 +4359,7 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
 		case tCPolygon:
 		case tOPolygon:
 		case tPencil:
+        case tCurvedLine:
 			if( mode == ROI_selectedModify)
 			{
 				if( selectedModifyPoint >= 0)
@@ -3862,6 +4382,11 @@ int spline( NSPoint *Pt, int tot, NSPoint **newPt, long **correspondingSegmentPt
 				if( selectedModifyPoint >= [points count]) selectedModifyPoint = (long)[points count]-1;
 			}
 		break;
+        case tCTR:
+        case tBidirectional:
+        case tCobbAngle:
+            return NO;
+        break;
         default:;
 	}
 
@@ -4108,7 +4633,7 @@ void gl_round_box(int mode, float minx, float miny, float maxx, float maxy, floa
 	
 	drawRect = [self findAnEmptySpaceForMyRect: drawRect : &moved];
 	
-	if(type == tDynAngle || type == tTAGT || type == tAxis ||type == tCPolygon || type == tOPolygon || type == tPencil) moved = YES;
+	if(type == tDynAngle || type == tTAGT || type == tCTR || type == tBidirectional || type == tCobbAngle || type == tCurvedLine || type == tAxis ||type == tCPolygon || type == tOPolygon || type == tPencil) moved = YES;
 
 //	if( type == tCPolygon || type == tOPolygon || type == tPencil) moved = YES;
 //	if( fabs( offsetTextBox_x) > 0 || fabs( offsetTextBox_y) > 0) moved = NO;
@@ -4252,7 +4777,7 @@ void gl_round_box(int mode, float minx, float miny, float maxx, float maxy, floa
 	drawRect.size.height = line * fontHeight*curView.window.backingScaleFactor + 2;
 	drawRect.size.width = maxWidth + 8;
 	
-	if( type == tDynAngle || type == tAxis || type == tTAGT || type == tCPolygon || type == tOPolygon || type == tPencil)
+	if( type == tDynAngle || type == tAxis || type == tTAGT || type == tCTR || type == tBidirectional || type == tCobbAngle || type == tCurvedLine || type == tCPolygon || type == tOPolygon || type == tPencil)
 	{
 		if( [points count] > 0)
 		{
@@ -6117,6 +6642,386 @@ void gl_round_box(int mode, float minx, float miny, float maxx, float maxy, floa
                 
 			}
             break;
+
+#pragma mark tCTR
+            case tCTR:
+            if ([points count] >= 2)
+            {
+                NSPoint m0 = [[points objectAtIndex:0] point];
+                NSPoint m1 = [[points objectAtIndex:1] point];
+
+                double mx = m1.x - m0.x;
+                double my = m1.y - m0.y;
+                double mLen = hypot(mx, my);
+                double ux = (mLen > 1e-9) ? (mx / mLen) : 0.0;
+                double uy = (mLen > 1e-9) ? (my / mLen) : 1.0;
+
+                glLineWidth(thick * backingScaleFactor);
+
+                // 1. Dashed chest midline
+                glColor4f(color.red / 65535.f, color.green / 65535.f, color.blue / 65535.f, opacity);
+                glEnable(GL_LINE_STIPPLE);
+                glLineStipple((GLint)MAX(1, (int)(2 * backingScaleFactor)), 0x0F0F);
+                glBegin(GL_LINES);
+                glVertex2f((m0.x - offsetx) * scaleValue, (m0.y - offsety) * scaleValue);
+                glVertex2f((m1.x - offsetx) * scaleValue, (m1.y - offsety) * scaleValue);
+                glEnd();
+                glDisable(GL_LINE_STIPPLE);
+
+                // 2. Cardiac margin arms + tangential margin bars (amber)
+                if ([points count] >= 4)
+                {
+                    NSPoint c0 = [[points objectAtIndex:2] point];
+                    NSPoint c1 = [[points objectAtIndex:3] point];
+                    NSPoint f0 = HorosCTRProjectPointOntoLine(c0, m0, m1);
+                    NSPoint f1 = HorosCTRProjectPointOntoLine(c1, m0, m1);
+                    double tickHalf = 18.0 / MAX((double)scaleValue, 0.01);
+
+                    glColor4f(0.96f, 0.62f, 0.04f, opacity);
+                    glBegin(GL_LINES);
+                    // Arms to midline
+                    glVertex2f((c0.x - offsetx) * scaleValue, (c0.y - offsety) * scaleValue);
+                    glVertex2f((f0.x - offsetx) * scaleValue, (f0.y - offsety) * scaleValue);
+                    glVertex2f((c1.x - offsetx) * scaleValue, (c1.y - offsety) * scaleValue);
+                    glVertex2f((f1.x - offsetx) * scaleValue, (f1.y - offsety) * scaleValue);
+                    // Margin tick bars along midline direction
+                    glVertex2f(((c0.x - ux * tickHalf) - offsetx) * scaleValue, ((c0.y - uy * tickHalf) - offsety) * scaleValue);
+                    glVertex2f(((c0.x + ux * tickHalf) - offsetx) * scaleValue, ((c0.y + uy * tickHalf) - offsety) * scaleValue);
+                    glVertex2f(((c1.x - ux * tickHalf) - offsetx) * scaleValue, ((c1.y - uy * tickHalf) - offsety) * scaleValue);
+                    glVertex2f(((c1.x + ux * tickHalf) - offsetx) * scaleValue, ((c1.y + uy * tickHalf) - offsety) * scaleValue);
+                    glEnd();
+                }
+
+                // 3. Inner thoracic width + margin bars (cyan)
+                if ([points count] >= 6)
+                {
+                    NSPoint t0 = [[points objectAtIndex:4] point];
+                    NSPoint t1 = [[points objectAtIndex:5] point];
+                    double tickHalf = 14.0 / MAX((double)scaleValue, 0.01);
+
+                    glColor4f(0.13f, 0.83f, 0.93f, opacity);
+                    glBegin(GL_LINES);
+                    glVertex2f((t0.x - offsetx) * scaleValue, (t0.y - offsety) * scaleValue);
+                    glVertex2f((t1.x - offsetx) * scaleValue, (t1.y - offsety) * scaleValue);
+                    glVertex2f(((t0.x - ux * tickHalf) - offsetx) * scaleValue, ((t0.y - uy * tickHalf) - offsety) * scaleValue);
+                    glVertex2f(((t0.x + ux * tickHalf) - offsetx) * scaleValue, ((t0.y + uy * tickHalf) - offsety) * scaleValue);
+                    glVertex2f(((t1.x - ux * tickHalf) - offsetx) * scaleValue, ((t1.y - uy * tickHalf) - offsety) * scaleValue);
+                    glVertex2f(((t1.x + ux * tickHalf) - offsetx) * scaleValue, ((t1.y + uy * tickHalf) - offsety) * scaleValue);
+                    glEnd();
+                }
+
+                // Control handles
+                if ((mode == ROI_selected || mode == ROI_selectedModify || mode == ROI_drawing) && highlightIfSelected)
+                {
+                    NSPoint tempPt = [curView convertPoint:[[curView window] mouseLocationOutsideOfEventStream] fromView:nil];
+                    tempPt = [curView ConvertFromNSView2GL:tempPt];
+
+                    glPointSize(thick * 2.5f * backingScaleFactor);
+                    glBegin(GL_POINTS);
+                    for (long i = 0; i < (long)[points count]; i++)
+                    {
+                        if (mode >= ROI_selected && (i == selectedModifyPoint || i == PointUnderMouse))
+                            glColor3f(1.0f, 0.2f, 0.2f);
+                        else if (mode == ROI_drawing && [[points objectAtIndex:i] isNearToPoint:tempPt :scaleValue / (thick * backingScaleFactor) :[[curView curDCM] pixelRatio]])
+                            glColor3f(1.0f, 0.0f, 1.0f);
+                        else
+                            glColor3f(0.5f, 0.85f, 1.0f);
+
+                        glVertex2f(([[points objectAtIndex:i] x] - offsetx) * scaleValue, ([[points objectAtIndex:i] y] - offsety) * scaleValue);
+                    }
+                    glEnd();
+                }
+
+                // Textual readout / live drawing guidance
+                if (self.isTextualDataDisplayed && prepareTextualData)
+                {
+                    NSPoint tPt = self.lowerRightPoint;
+                    BOOL hasName = ([name isEqualToString:@"Unnamed"] == NO && [name isEqualToString:NSLocalizedString(@"Unnamed", nil)] == NO && name.length > 0);
+                    self.textualBoxLine1 = hasName ? name : nil;
+                    self.textualBoxLine2 = nil;
+                    self.textualBoxLine3 = nil;
+                    self.textualBoxLine4 = nil;
+                    self.textualBoxLine5 = nil;
+                    self.textualBoxLine6 = nil;
+
+                    if ([points count] >= 6)
+                    {
+                        double armA = 0, armB = 0, heartW = 0, thoraxW = 0, ratio = 0;
+                        BOOL validCTR = [ROI calculateCardiothoracicRatioWithMidlineStart:m0
+                                                                               midlineEnd:m1
+                                                                              cardiacLeft:[[points objectAtIndex:2] point]
+                                                                             cardiacRight:[[points objectAtIndex:3] point]
+                                                                             thoracicLeft:[[points objectAtIndex:4] point]
+                                                                            thoracicRight:[[points objectAtIndex:5] point]
+                                                                            pixelSpacingX:pixelSpacingX
+                                                                            pixelSpacingY:pixelSpacingY
+                                                                           cardiacArmAOut:&armA
+                                                                           cardiacArmBOut:&armB
+                                                                            heartWidthOut:&heartW
+                                                                         thoracicWidthOut:&thoraxW
+                                                                                 ratioOut:&ratio];
+                        if (validCTR)
+                        {
+                            self.textualBoxLine2 = [NSString stringWithFormat:NSLocalizedString(@"CTR: %.1f%% (%.3f)", nil), ratio * 100.0, ratio];
+                            if (pixelSpacingX > 0.0 && pixelSpacingY > 0.0)
+                            {
+                                self.textualBoxLine3 = [NSString stringWithFormat:NSLocalizedString(@"Heart: %@ (%@ + %@)", nil),
+                                                        [ROI formattedLength:(float)heartW],
+                                                        [ROI formattedLength:(float)armA],
+                                                        [ROI formattedLength:(float)armB]];
+                                self.textualBoxLine4 = [NSString stringWithFormat:NSLocalizedString(@"Thorax: %@", nil),
+                                                        [ROI formattedLength:(float)thoraxW]];
+                            }
+                            else
+                            {
+                                self.textualBoxLine3 = [NSString stringWithFormat:NSLocalizedString(@"Heart: %.1f px (%.1f + %.1f)", nil), heartW, armA, armB];
+                                self.textualBoxLine4 = [NSString stringWithFormat:NSLocalizedString(@"Thorax: %.1f px", nil), thoraxW];
+                            }
+                        }
+                        else
+                        {
+                            self.textualBoxLine2 = NSLocalizedString(@"CTR 3/3: Drag inner thoracic width", nil);
+                        }
+                    }
+                    else if (mode == ROI_drawing)
+                    {
+                        self.textualBoxLine1 = nil;
+                        if ([points count] <= 2)
+                            self.textualBoxLine2 = NSLocalizedString(@"CTR 1/3: Drag chest midline", nil);
+                        else
+                            self.textualBoxLine2 = NSLocalizedString(@"CTR 2/3: Drag left & right cardiac margins", nil);
+                    }
+
+                    [self prepareTextualData:tPt];
+                }
+
+                glLineWidth(1.0f * backingScaleFactor);
+                glColor3f(1.0f, 1.0f, 1.0f);
+            }
+            break;
+
+#pragma mark tBidirectional
+            case tBidirectional:
+            if ([points count] >= 4)
+            {
+                NSPoint p0 = [[points objectAtIndex:0] point];
+                NSPoint p1 = [[points objectAtIndex:1] point];
+                NSPoint p2 = [[points objectAtIndex:2] point];
+                NSPoint p3 = [[points objectAtIndex:3] point];
+
+                glLineWidth(thick * backingScaleFactor);
+                // Long axis (amber / ROI color)
+                glColor4f(color.red / 65535.f, color.green / 65535.f, color.blue / 65535.f, opacity);
+                glBegin(GL_LINES);
+                glVertex2f((p0.x - offsetx) * scaleValue, (p0.y - offsety) * scaleValue);
+                glVertex2f((p1.x - offsetx) * scaleValue, (p1.y - offsety) * scaleValue);
+                glEnd();
+
+                // Short perpendicular axis (cyan)
+                glColor4f(0.13f, 0.83f, 0.93f, opacity);
+                glBegin(GL_LINES);
+                glVertex2f((p2.x - offsetx) * scaleValue, (p2.y - offsety) * scaleValue);
+                glVertex2f((p3.x - offsetx) * scaleValue, (p3.y - offsety) * scaleValue);
+                glEnd();
+
+                if ((mode == ROI_selected || mode == ROI_selectedModify || mode == ROI_drawing) && highlightIfSelected)
+                {
+                    glPointSize(thick * 2.5f * backingScaleFactor);
+                    glBegin(GL_POINTS);
+                    for (long i = 0; i < 4; i++)
+                    {
+                        if (mode >= ROI_selected && (i == selectedModifyPoint || i == PointUnderMouse))
+                            glColor3f(1.0f, 0.2f, 0.2f);
+                        else
+                            glColor3f(0.5f, 0.85f, 1.0f);
+                        glVertex2f(([[points objectAtIndex:i] x] - offsetx) * scaleValue, ([[points objectAtIndex:i] y] - offsety) * scaleValue);
+                    }
+                    glEnd();
+                }
+
+                if (self.isTextualDataDisplayed && prepareTextualData)
+                {
+                    NSPoint tPt = self.lowerRightPoint;
+                    BOOL hasName = ([name isEqualToString:@"Unnamed"] == NO && [name isEqualToString:NSLocalizedString(@"Unnamed", nil)] == NO && name.length > 0);
+                    float longLen = [self MesureLength:nil pointA:p0 pointB:p1];
+                    float shortLen = [self MesureLength:nil pointA:p2 pointB:p3];
+                    self.textualBoxLine1 = hasName ? name : nil;
+                    if (pixelSpacingX > 0.0 && pixelSpacingY > 0.0)
+                    {
+                        self.textualBoxLine2 = [NSString stringWithFormat:NSLocalizedString(@"Long: %@", nil), [ROI formattedLength:longLen]];
+                        self.textualBoxLine3 = [NSString stringWithFormat:NSLocalizedString(@"Short: %@", nil), [ROI formattedLength:shortLen]];
+                        self.textualBoxLine4 = [NSString stringWithFormat:NSLocalizedString(@"Product: %.2f cm²", nil), longLen * shortLen];
+                    }
+                    else
+                    {
+                        self.textualBoxLine2 = [NSString stringWithFormat:NSLocalizedString(@"Long: %.1f px", nil), longLen];
+                        self.textualBoxLine3 = [NSString stringWithFormat:NSLocalizedString(@"Short: %.1f px", nil), shortLen];
+                        self.textualBoxLine4 = nil;
+                    }
+                    self.textualBoxLine5 = nil;
+                    self.textualBoxLine6 = nil;
+                    [self prepareTextualData:tPt];
+                }
+
+                glLineWidth(1.0f * backingScaleFactor);
+                glColor3f(1.0f, 1.0f, 1.0f);
+            }
+            break;
+
+#pragma mark tCobbAngle
+            case tCobbAngle:
+            if ([points count] >= 2)
+            {
+                NSPoint a1 = [[points objectAtIndex:0] point];
+                NSPoint b1 = [[points objectAtIndex:1] point];
+
+                glLineWidth(thick * backingScaleFactor);
+                glColor4f(color.red / 65535.f, color.green / 65535.f, color.blue / 65535.f, opacity);
+                glBegin(GL_LINES);
+                glVertex2f((a1.x - offsetx) * scaleValue, (a1.y - offsety) * scaleValue);
+                glVertex2f((b1.x - offsetx) * scaleValue, (b1.y - offsety) * scaleValue);
+                glEnd();
+
+                if ([points count] >= 4)
+                {
+                    NSPoint a2 = [[points objectAtIndex:2] point];
+                    NSPoint b2 = [[points objectAtIndex:3] point];
+                    glBegin(GL_LINES);
+                    glVertex2f((a2.x - offsetx) * scaleValue, (a2.y - offsety) * scaleValue);
+                    glVertex2f((b2.x - offsetx) * scaleValue, (b2.y - offsety) * scaleValue);
+                    glEnd();
+
+                    // Dashed perpendicular construction lines from endplate midpoints
+                    NSPoint m1 = NSMakePoint((a1.x + b1.x) * 0.5, (a1.y + b1.y) * 0.5);
+                    NSPoint m2 = NSMakePoint((a2.x + b2.x) * 0.5, (a2.y + b2.y) * 0.5);
+                    double d1x = b1.x - a1.x, d1y = b1.y - a1.y;
+                    double d2x = b2.x - a2.x, d2y = b2.y - a2.y;
+                    double l1 = hypot(d1x, d1y), l2 = hypot(d2x, d2y);
+                    if (l1 > 1e-6 && l2 > 1e-6)
+                    {
+                        double n1x = -d1y / l1, n1y = d1x / l1;
+                        double n2x = -d2y / l2, n2y = d2x / l2;
+                        double det = n1x * (-n2y) - n1y * (-n2x);
+                        if (fabs(det) > 1e-4)
+                        {
+                            double rx = m2.x - m1.x, ry = m2.y - m1.y;
+                            double t = (rx * (-n2y) - ry * (-n2x)) / det;
+                            NSPoint ix = NSMakePoint(m1.x + t * n1x, m1.y + t * n1y);
+                            if (hypot(ix.x - m1.x, ix.y - m1.y) < 4000.0 && hypot(ix.x - m2.x, ix.y - m2.y) < 4000.0)
+                            {
+                                glColor4f(0.13f, 0.83f, 0.93f, opacity * 0.85f);
+                                glEnable(GL_LINE_STIPPLE);
+                                glLineStipple((GLint)MAX(1, (int)(2 * backingScaleFactor)), 0x0F0F);
+                                glBegin(GL_LINES);
+                                glVertex2f((m1.x - offsetx) * scaleValue, (m1.y - offsety) * scaleValue);
+                                glVertex2f((ix.x - offsetx) * scaleValue, (ix.y - offsety) * scaleValue);
+                                glVertex2f((m2.x - offsetx) * scaleValue, (m2.y - offsety) * scaleValue);
+                                glVertex2f((ix.x - offsetx) * scaleValue, (ix.y - offsety) * scaleValue);
+                                glEnd();
+                                glDisable(GL_LINE_STIPPLE);
+                            }
+                        }
+                    }
+                }
+
+                if ((mode == ROI_selected || mode == ROI_selectedModify || mode == ROI_drawing) && highlightIfSelected)
+                {
+                    glPointSize(thick * 2.5f * backingScaleFactor);
+                    glBegin(GL_POINTS);
+                    for (long i = 0; i < (long)[points count]; i++)
+                    {
+                        if (mode >= ROI_selected && (i == selectedModifyPoint || i == PointUnderMouse))
+                            glColor3f(1.0f, 0.2f, 0.2f);
+                        else
+                            glColor3f(0.5f, 0.85f, 1.0f);
+                        glVertex2f(([[points objectAtIndex:i] x] - offsetx) * scaleValue, ([[points objectAtIndex:i] y] - offsety) * scaleValue);
+                    }
+                    glEnd();
+                }
+
+                if (self.isTextualDataDisplayed && prepareTextualData)
+                {
+                    NSPoint tPt = self.lowerRightPoint;
+                    BOOL hasName = ([name isEqualToString:@"Unnamed"] == NO && [name isEqualToString:NSLocalizedString(@"Unnamed", nil)] == NO && name.length > 0);
+                    self.textualBoxLine1 = hasName ? name : nil;
+                    self.textualBoxLine3 = nil;
+                    self.textualBoxLine4 = nil;
+                    self.textualBoxLine5 = nil;
+                    self.textualBoxLine6 = nil;
+
+                    if ([points count] >= 4)
+                    {
+                        double deg = [ROI calculateCobbAngleLine1Start:a1
+                                                              line1End:b1
+                                                            line2Start:[[points objectAtIndex:2] point]
+                                                              line2End:[[points objectAtIndex:3] point]
+                                                         pixelSpacingX:pixelSpacingX
+                                                         pixelSpacingY:pixelSpacingY];
+                        self.textualBoxLine2 = [NSString stringWithFormat:NSLocalizedString(@"Cobb: %.1f°", nil), deg];
+                        self.textualBoxLine3 = [NSString stringWithFormat:NSLocalizedString(@"Supp: %.1f°", nil), 180.0 - deg];
+                    }
+                    else
+                    {
+                        self.textualBoxLine1 = nil;
+                        self.textualBoxLine2 = NSLocalizedString(@"Cobb 1/2: Drag superior endplate", nil);
+                    }
+                    [self prepareTextualData:tPt];
+                }
+
+                glLineWidth(1.0f * backingScaleFactor);
+                glColor3f(1.0f, 1.0f, 1.0f);
+            }
+            break;
+
+#pragma mark tCurvedLine
+            case tCurvedLine:
+            if ([points count] >= 2)
+            {
+                NSArray *smoothed = [ROI smoothOpenCurvePoints:points samplesPerSegment:8];
+                glLineWidth(thick * backingScaleFactor);
+                glColor4f(color.red / 65535.f, color.green / 65535.f, color.blue / 65535.f, opacity);
+                glBegin(GL_LINE_STRIP);
+                for (MyPoint *mp in smoothed)
+                    glVertex2f(([mp x] - offsetx) * scaleValue, ([mp y] - offsety) * scaleValue);
+                glEnd();
+
+                if ((mode == ROI_selected || mode == ROI_selectedModify) && highlightIfSelected)
+                {
+                    glPointSize(thick * 2.2f * backingScaleFactor);
+                    glBegin(GL_POINTS);
+                    for (long i = 0; i < (long)[points count]; i++)
+                    {
+                        if (i == selectedModifyPoint || i == PointUnderMouse)
+                            glColor3f(1.0f, 0.2f, 0.2f);
+                        else
+                            glColor3f(0.85f, 0.95f, 1.0f);
+                        glVertex2f(([[points objectAtIndex:i] x] - offsetx) * scaleValue, ([[points objectAtIndex:i] y] - offsety) * scaleValue);
+                    }
+                    glEnd();
+                }
+
+                if (self.isTextualDataDisplayed && prepareTextualData)
+                {
+                    NSPoint tPt = self.lowerRightPoint;
+                    BOOL hasName = ([name isEqualToString:@"Unnamed"] == NO && [name isEqualToString:NSLocalizedString(@"Unnamed", nil)] == NO && name.length > 0);
+                    float totalLen = 0.0f;
+                    for (NSUInteger i = 0; i + 1 < [smoothed count]; i++)
+                        totalLen += [self MesureLength:nil pointA:[[smoothed objectAtIndex:i] point] pointB:[[smoothed objectAtIndex:i + 1] point]];
+                    self.textualBoxLine1 = hasName ? name : nil;
+                    self.textualBoxLine2 = (pixelSpacingX > 0.0 && pixelSpacingY > 0.0)
+                        ? [NSString stringWithFormat:NSLocalizedString(@"Curve: %@", nil), [ROI formattedLength:totalLen]]
+                        : [NSString stringWithFormat:NSLocalizedString(@"Curve: %.1f px", nil), totalLen];
+                    self.textualBoxLine3 = nil;
+                    self.textualBoxLine4 = nil;
+                    self.textualBoxLine5 = nil;
+                    self.textualBoxLine6 = nil;
+                    [self prepareTextualData:tPt];
+                }
+
+                glLineWidth(1.0f * backingScaleFactor);
+                glColor3f(1.0f, 1.0f, 1.0f);
+            }
+            break;
                 
 #pragma mark tDynAngle
 			case tDynAngle:
@@ -6800,6 +7705,73 @@ void gl_round_box(int mode, float minx, float miny, float maxx, float maxy, floa
 			
 			float length = [self Length: [[points objectAtIndex:0] point] :[[points objectAtIndex:1] point]];
 			[array setObject: [NSNumber numberWithFloat:length] forKey:@"Length"];
+		} break;
+
+		case tCTR: {
+			array = [NSMutableDictionary dictionaryWithCapacity:0];
+			if ([points count] >= 6)
+			{
+				double armA = 0, armB = 0, heartW = 0, thoraxW = 0, ratio = 0;
+				if ([ROI calculateCardiothoracicRatioWithMidlineStart:[[points objectAtIndex:0] point]
+														   midlineEnd:[[points objectAtIndex:1] point]
+														  cardiacLeft:[[points objectAtIndex:2] point]
+														 cardiacRight:[[points objectAtIndex:3] point]
+														 thoracicLeft:[[points objectAtIndex:4] point]
+														thoracicRight:[[points objectAtIndex:5] point]
+														pixelSpacingX:pixelSpacingX
+														pixelSpacingY:pixelSpacingY
+													   cardiacArmAOut:&armA
+													   cardiacArmBOut:&armB
+														heartWidthOut:&heartW
+													 thoracicWidthOut:&thoraxW
+															 ratioOut:&ratio])
+				{
+					[array setObject:[NSNumber numberWithDouble:ratio] forKey:@"CTR"];
+					[array setObject:[NSNumber numberWithDouble:ratio * 100.0] forKey:@"CTRPercent"];
+					[array setObject:[NSNumber numberWithDouble:heartW] forKey:@"HeartWidth"];
+					[array setObject:[NSNumber numberWithDouble:thoraxW] forKey:@"ThoracicWidth"];
+					[array setObject:[NSNumber numberWithDouble:armA] forKey:@"CardiacArmA"];
+					[array setObject:[NSNumber numberWithDouble:armB] forKey:@"CardiacArmB"];
+					[array setObject:(pixelSpacingX > 0.0 && pixelSpacingY > 0.0) ? @"cm" : @"pix" forKey:@"Unit"];
+				}
+			}
+		} break;
+
+		case tBidirectional: {
+			array = [NSMutableDictionary dictionaryWithCapacity:0];
+			if ([points count] >= 4)
+			{
+				float longLen = [self MesureLength:nil pointA:[[points objectAtIndex:0] point] pointB:[[points objectAtIndex:1] point]];
+				float shortLen = [self MesureLength:nil pointA:[[points objectAtIndex:2] point] pointB:[[points objectAtIndex:3] point]];
+				[array setObject:[NSNumber numberWithFloat:longLen] forKey:@"LongAxis"];
+				[array setObject:[NSNumber numberWithFloat:shortLen] forKey:@"ShortAxis"];
+				[array setObject:(pixelSpacingX > 0.0 && pixelSpacingY > 0.0) ? @"cm" : @"pix" forKey:@"Unit"];
+			}
+		} break;
+
+		case tCobbAngle: {
+			array = [NSMutableDictionary dictionaryWithCapacity:0];
+			if ([points count] >= 4)
+			{
+				double deg = [ROI calculateCobbAngleLine1Start:[[points objectAtIndex:0] point]
+													  line1End:[[points objectAtIndex:1] point]
+													line2Start:[[points objectAtIndex:2] point]
+													  line2End:[[points objectAtIndex:3] point]
+												 pixelSpacingX:pixelSpacingX
+												 pixelSpacingY:pixelSpacingY];
+				[array setObject:[NSNumber numberWithDouble:deg] forKey:@"CobbAngle"];
+				[array setObject:[NSNumber numberWithDouble:180.0 - deg] forKey:@"SupplementAngle"];
+			}
+		} break;
+
+		case tCurvedLine: {
+			array = [NSMutableDictionary dictionaryWithCapacity:0];
+			NSArray *smoothed = [ROI smoothOpenCurvePoints:points samplesPerSegment:8];
+			float totalLen = 0.0f;
+			for (NSUInteger i = 0; i + 1 < [smoothed count]; i++)
+				totalLen += [self MesureLength:nil pointA:[[smoothed objectAtIndex:i] point] pointB:[[smoothed objectAtIndex:i + 1] point]];
+			[array setObject:[NSNumber numberWithFloat:totalLen] forKey:@"Length"];
+			[array setObject:(pixelSpacingX > 0.0 && pixelSpacingY > 0.0) ? @"cm" : @"pix" forKey:@"Unit"];
 		} break;
         default:;
 	}
