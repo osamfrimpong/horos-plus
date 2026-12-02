@@ -45,6 +45,13 @@
 #import "AppController.h"
 
 #import "url.h"
+#import "Horos-Swift.h"
+
+@interface PluginManagerController ()
+{
+    HorosPluginManagerBridge *_swiftBridge;
+}
+@end
 
 
 
@@ -150,6 +157,12 @@ static NSDate *CachedHorosPluginsListDate = nil;
 {
     [[NSNotificationCenter defaultCenter] removeObserver: self]; 
      
+	_swiftBridge.onToggleActivation = nil;
+	_swiftBridge.onChangeAvailability = nil;
+	_swiftBridge.onDeletePlugin = nil;
+	_swiftBridge.onReloadPlugins = nil;
+	_swiftBridge.onOpenPluginsFolder = nil;
+	[_swiftBridge release];
 	[plugins release];
     
 	[osirixPluginListURLs release];
@@ -401,6 +414,77 @@ static NSDate *CachedHorosPluginsListDate = nil;
 }
 
 
+- (void)installSwiftUIPluginManagerIfNeeded
+{
+    if (_swiftBridge || ![self window]) return;
+    NSWindow *win = [self window];
+    [win setTitle:NSLocalizedString(@"Plugin Manager", nil)];
+    [win setMinSize:NSMakeSize(640, 420)];
+
+    _swiftBridge = [[HorosPluginManagerBridge alloc] init];
+    __weak PluginManagerController *weakSelf = self;
+    _swiftBridge.onToggleActivation = ^(NSString *name, BOOL active) {
+        if (active)
+            [PluginManager activatePluginWithName:name];
+        else
+            [PluginManager deactivatePluginWithName:name];
+        [weakSelf refreshPluginList];
+    };
+    _swiftBridge.onChangeAvailability = ^(NSString *name, NSString *avail) {
+        [PluginManager changeAvailabilityOfPluginWithName:name to:avail];
+        [weakSelf refreshPluginList];
+    };
+    _swiftBridge.onDeletePlugin = ^(NSString *name) {
+        PluginManagerController *strongSelf = weakSelf;
+        if (!strongSelf) return;
+        for (NSDictionary *d in strongSelf->plugins) {
+            if ([[d objectForKey:@"name"] isEqualToString:name]) {
+                NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+                alert.messageText = NSLocalizedString(@"Delete Plugin", nil);
+                alert.informativeText = [NSString stringWithFormat:NSLocalizedString(@"Are you sure you want to delete \"%@\"?", nil), name];
+                [alert addButtonWithTitle:NSLocalizedString(@"Delete", nil)];
+                [alert addButtonWithTitle:NSLocalizedString(@"Cancel", nil)];
+                if ([alert runModal] == NSAlertFirstButtonReturn) {
+                    [PluginManager deletePluginWithName:name
+                                           availability:[d objectForKey:@"availability"]
+                                               isActive:[[d objectForKey:@"active"] boolValue]];
+                    [strongSelf refreshPluginList];
+                }
+                break;
+            }
+        }
+    };
+    _swiftBridge.onReloadPlugins = ^{
+        [weakSelf refreshPluginList];
+    };
+    _swiftBridge.onOpenPluginsFolder = ^{
+        NSString *dir = [PluginManager activeDirectories].firstObject;
+        if (dir.length) {
+            [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:dir]];
+        }
+    };
+
+    NSView *hostedView = _swiftBridge.view;
+    hostedView.frame = win.contentView.bounds;
+    hostedView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [win setContentView:hostedView];
+}
+
+- (void)syncSwiftUIPlugins
+{
+    [self installSwiftUIPluginManagerIfNeeded];
+    if (!_swiftBridge) return;
+    NSMutableArray<HorosPluginItemDTO *> *dtos = [NSMutableArray arrayWithCapacity:plugins.count];
+    for (NSDictionary *d in plugins) {
+        HorosPluginItemDTO *dto = [[[HorosPluginItemDTO alloc] initWithName:([d objectForKey:@"name"] ?: @"")
+                                                                    version:([[d objectForKey:@"version"] description] ?: @"")
+                                                               availability:([d objectForKey:@"availability"] ?: @"")
+                                                                   isActive:[[d objectForKey:@"active"] boolValue]] autorelease];
+        [dtos addObject:dto];
+    }
+    [_swiftBridge updateWithPlugins:dtos availabilities:([PluginManager availabilities] ?: @[])];
+}
+
 - (void)refreshPluginList;
 {
 	NSIndexSet *selectedIndexes = [pluginTable selectedRowIndexes];
@@ -413,6 +497,7 @@ static NSDate *CachedHorosPluginsListDate = nil;
 	[self didChangeValueForKey:@"plugins"];
 	
 	[pluginTable selectRowIndexes:selectedIndexes byExtendingSelection:NO];
+	[self syncSwiftUIPlugins];
 }
 
 

@@ -1,263 +1,256 @@
 /*=========================================================================
  This file is part of the Horos Project (www.horosproject.org)
- 
+
  Horos is free software: you can redistribute it and/or modify
  it under the terms of the GNU Lesser General Public License as published by
- the Free Software Foundation, Êversion 3 of the License.
- 
- The Horos Project was based originally upon the OsiriX Project which at the time of
- the code fork was licensed as a LGPL project.  However, not all of the the source-code
- was properly documented and file headers were not all updated with the appropriate
- license terms. The Horos Project, originally was licensed under the  GNU GPL license.
- However, contributors to the software since that time have agreed to modify the license
- to the GNU LGPL in order to be conform to the changes previously made to the
- OsiriX Project.
- 
+ the Free Software Foundation, version 3 of the License.
+
  Horos is distributed in the hope that it will be useful, but
  WITHOUT ANY WARRANTY EXPRESS OR IMPLIED, INCLUDING ANY WARRANTY OF
- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE OR USE. ÊSee the
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE OR USE. See the
  GNU Lesser General Public License for more details.
- 
+
  You should have received a copy of the GNU Lesser General Public License
- along with Horos. ÊIf not, see http://www.gnu.org/licenses/lgpl.html
- 
- Prior versions of this file were published by the OsiriX team pursuant to
- the below notice and licensing protocol.
- ============================================================================
- Program: Ê OsiriX
- ÊCopyright (c) OsiriX Team
- ÊAll rights reserved.
- ÊDistributed under GNU - LGPL
- Ê
- ÊSee http://www.osirix-viewer.com/copyright.html for details.
- Ê Ê This software is distributed WITHOUT ANY WARRANTY; without even
- Ê Ê the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
- Ê Ê PURPOSE.
+ along with Horos. If not, see http://www.gnu.org/licenses/lgpl.html
  ============================================================================*/
-
-
 
 #import "ROIManagerController.h"
 #import "Notifications.h"
+#import "Horos-Swift.h"
+
+@interface ROIManagerController ()
+{
+    HorosROIManagerBridge *_swiftBridge;
+}
+@end
 
 @implementation ROIManagerController
 
 - (id) initWithViewer:(ViewerController*) v
 {
-	viewer = nil;
-	
-	self = [super initWithWindowNibName:@"ROIManager"];
-	
-	[[self window] setFrameAutosaveName:@"ROIManagerWindow"];
-	
-	// register to notification
-	NSNotificationCenter *nc;
-    nc = [NSNotificationCenter defaultCenter];	
-	[nc addObserver: self
+    viewer = nil;
+
+    self = [super initWithWindowNibName:@"ROIManager"];
+    if (!self)
+        return nil;
+
+    NSWindow *win = [self window];
+    [win setFrameAutosaveName:@"ROIManagerWindow"];
+    [win setTitle:NSLocalizedString(@"ROI Manager", nil)];
+    [win setMinSize:NSMakeSize(380, 280)];
+
+    _swiftBridge = [[HorosROIManagerBridge alloc] init];
+    __weak ROIManagerController *weakSelf = self;
+    _swiftBridge.onRenameRow = ^(NSInteger rowIndex, NSString *newName) {
+        [weakSelf renameROIAtRow:rowIndex toName:newName];
+    };
+    _swiftBridge.onDeleteRows = ^(NSArray<NSNumber *> *indices) {
+        [weakSelf deleteROIsAtRows:indices];
+    };
+
+    NSView *hostedView = _swiftBridge.view;
+    hostedView.frame = win.contentView.bounds;
+    hostedView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [win setContentView:hostedView];
+
+    NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+    [nc addObserver: self
            selector: @selector(CloseViewerNotification:)
                name: OsirixCloseViewerNotification
              object: nil];
-	[nc addObserver: self
+    [nc addObserver: self
            selector: @selector(roiListModification:)
                name: OsirixROIChangeNotification
              object: nil];
-	[nc addObserver: self
+    [nc addObserver: self
            selector: @selector(fireUpdate:)
                name: OsirixRemoveROINotification
              object: nil];
-	[nc addObserver: self
+    [nc addObserver: self
            selector: @selector(roiListModification:)
                name: OsirixDCMUpdateCurrentImageNotification
              object: nil];
-	[nc addObserver: self
+    [nc addObserver: self
            selector: @selector(roiListModification:)
                name: OsirixROISelectedNotification
              object: nil];
-		 
-	viewer = v;
-	DCMPix	*curPix = [[viewer pixList] objectAtIndex:0];
-	pixelSpacingZ = [curPix sliceInterval];
-	
-	[self fireUpdate: nil];
-	
-	return self;
+
+    viewer = v;
+    if ([[viewer pixList] count] > 0) {
+        DCMPix *curPix = [[viewer pixList] objectAtIndex:0];
+        pixelSpacingZ = [curPix sliceInterval];
+    }
+
+    [self syncSwiftUI];
+    [self fireUpdate: nil];
+
+    return self;
+}
+
+- (void)syncSwiftUI
+{
+    if (!viewer) {
+        [_swiftBridge updateWithSliceTitle:NSLocalizedString(@"No Active Viewer", nil) rows:@[]];
+        return;
+    }
+
+    NSInteger curIdx = [[viewer imageView] curImage];
+    NSArray *roiLists = [viewer roiList];
+    if (curIdx < 0 || curIdx >= (NSInteger)roiLists.count) {
+        [_swiftBridge updateWithSliceTitle:NSLocalizedString(@"Current Slice ROIs", nil) rows:@[]];
+        return;
+    }
+
+    NSArray *curRoiList = [roiLists objectAtIndex:curIdx];
+    NSString *sliceTitle = [NSString stringWithFormat:NSLocalizedString(@"Slice %ld of %lu", nil),
+                            (long)(curIdx + 1), (unsigned long)roiLists.count];
+
+    NSMutableArray<HorosROIManagerRowDTO *> *dtos = [NSMutableArray arrayWithCapacity:curRoiList.count];
+    for (NSUInteger i = 0; i < curRoiList.count; i++) {
+        ROI *roi = [curRoiList objectAtIndex:i];
+        float area = [roi roiArea];
+        NSString *areaText = (isfinite(area) && area > 0.0f) ? [NSString stringWithFormat:@"%.2f", area] : @"â€”";
+
+        NSString *volumeText = NSLocalizedString(@"n/a", @"Abreviation for not available");
+#ifndef OSIRIX_LIGHT
+        float volume = [viewer computeVolume:roi points:nil error:nil];
+        if (volume) {
+            if (volume < 10.0f)
+                volumeText = [NSString stringWithFormat:@"%2.5f", volume];
+            else
+                volumeText = [NSString stringWithFormat:@"%2.2f", volume];
+        }
+#endif
+
+        HorosROIManagerRowDTO *dto = [[[HorosROIManagerRowDTO alloc] initWithRowIndex:(NSInteger)i
+                                                                         displayIndex:(NSInteger)(i + 1)
+                                                                                 name:(roi.name ?: @"")
+                                                                             areaText:areaText
+                                                                           volumeText:volumeText] autorelease];
+        [dtos addObject:dto];
+    }
+
+    [_swiftBridge updateWithSliceTitle:sliceTitle rows:dtos];
+}
+
+- (void)renameROIAtRow:(NSInteger)rowIndex toName:(NSString *)newName
+{
+    if (!viewer || !newName.length) return;
+    NSMutableArray *curRoiList = [[viewer roiList] objectAtIndex:[[viewer imageView] curImage]];
+    if (rowIndex < 0 || rowIndex >= (NSInteger)curRoiList.count) return;
+    ROI *editedROI = [curRoiList objectAtIndex:rowIndex];
+    [viewer renameSeriesROIwithName:[editedROI name] newName:newName];
+    [self syncSwiftUI];
+}
+
+- (void)deleteROIsAtRows:(NSArray<NSNumber *> *)indices
+{
+    if (!viewer || !indices.count) return;
+    NSMutableArray *curRoiList = [[viewer roiList] objectAtIndex:[[viewer imageView] curImage]];
+    NSMutableArray<NSString *> *namesToDelete = [NSMutableArray array];
+    for (NSNumber *n in indices) {
+        NSInteger idx = [n integerValue];
+        if (idx >= 0 && idx < (NSInteger)curRoiList.count) {
+            NSString *name = [[curRoiList objectAtIndex:idx] name];
+            if (name.length && ![namesToDelete containsObject:name]) {
+                [namesToDelete addObject:name];
+            }
+        }
+    }
+    for (NSString *name in namesToDelete) {
+        [viewer deleteSeriesROIwithName:name];
+    }
+    [[NSNotificationCenter defaultCenter] postNotificationName:OsirixUpdateViewNotification object:nil userInfo:nil];
+    [self syncSwiftUI];
 }
 
 - (void)tableView:(NSTableView *)aTableView
    setObjectValue:(id)anObject
    forTableColumn:(NSTableColumn *)aTableColumn
-			  row:(NSInteger)rowIndex
+              row:(NSInteger)rowIndex
 {
-	NSMutableArray	*curRoiList = [[viewer roiList] objectAtIndex: [[viewer imageView] curImage]];
-	ROI				*editedROI = [curRoiList objectAtIndex: rowIndex];
-	
-
-//	[editedROI setName:anObject];
-//	[[NSNotificationCenter defaultCenter] postNotificationName: OsirixROIChangeNotification object:editedROI userInfo: nil];
-	
-	[viewer renameSeriesROIwithName: [editedROI name] newName:anObject];
-	
-	[tableView reloadData];
+    if ([anObject isKindOfClass:[NSString class]]) {
+        [self renameROIAtRow:rowIndex toName:(NSString *)anObject];
+    }
 }
 
 - (void) keyDown:(NSEvent *)event
 {
     if( [[event characters] length] == 0) return;
-    
-	unichar c = [[event characters] characterAtIndex:0];
-	
+
+    unichar c = [[event characters] characterAtIndex:0];
+
     if( c == NSDeleteFunctionKey || c == NSDeleteCharacter || c == NSBackspaceCharacter || c == NSDeleteCharFunctionKey)
-	{
-		[self deleteROI: self];
-	}
+    {
+        [self deleteROI: self];
+    }
 }
-
-
 
 - (IBAction)deleteROI:(id)sender
 {
-	NSInteger index;
-	NSIndexSet* indexSet = [tableView selectedRowIndexes];
-	index = [indexSet lastIndex];
-	
-	if ((index == NSNotFound) || index < 0) return;
-	
-	NSMutableArray	*curRoiList = [[viewer roiList] objectAtIndex: [[viewer imageView] curImage]];
-	
-	while ( index != NSNotFound) 
-	{
-		ROI	*selectedRoi = [curRoiList objectAtIndex:index];
-	
-		[viewer deleteSeriesROIwithName: [selectedRoi name]];
-	
-//		[[NSNotificationCenter defaultCenter] postNotificationName: OsirixRemoveROINotification object:selectedRoi userInfo: nil];
-//		[curRoiList removeObject:selectedRoi];
-		
-		index = [indexSet indexLessThanIndex:index];
-	}
-	
-	[[NSNotificationCenter defaultCenter] postNotificationName: OsirixUpdateViewNotification object:nil userInfo: nil];
+    NSArray<NSNumber *> *selected = _swiftBridge.selectedRowIndices;
+    if (selected.count > 0) {
+        [self deleteROIsAtRows:selected];
+    }
 }
-
-//- (void)tableViewSelectionDidChange:(NSNotification *)aNotification
-//{
-//	NSMutableArray	*curRoiList = [[viewer roiList] objectAtIndex: [[viewer imageView] curImage]];
-//	
-//	long i;
-//	
-//	for( i = 0; i < [curRoiList count]; i++)
-//	{
-//		ROI	*curROI = [curRoiList objectAtIndex: i];
-//		
-//		if( [tableView isRowSelected: i])
-//		{
-//			[curROI setROIMode: ROI_selected];
-//		}
-//		else
-//		{
-//			[curROI setROIMode: ROI_sleep];
-//		}
-//		
-//		[[NSNotificationCenter defaultCenter] postNotificationName: OsirixROIChangeNotification object:curROI userInfo: nil];
-//	}
-//}
 
 - (void) roiListModification: (NSNotification*) note
 {
-	[tableView reloadData];
+    [self syncSwiftUI];
 }
 
 - (void) fireUpdate: (NSNotification*) note
 {
-	[NSTimer scheduledTimerWithTimeInterval:0.1 target:self selector:@selector(roiListModification:) userInfo:nil repeats:NO];
+    [NSTimer scheduledTimerWithTimeInterval:0.1 target:self selector:@selector(roiListModification:) userInfo:nil repeats:NO];
 }
 
-- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)aTableView
 {
-	NSMutableArray	*curRoiList = [[viewer roiList] objectAtIndex: [[viewer imageView] curImage]];
-	
+    if (!viewer) return 0;
+    NSMutableArray *curRoiList = [[viewer roiList] objectAtIndex:[[viewer imageView] curImage]];
     return [curRoiList count];
 }
 
-- (id)tableView:(NSTableView *)tableView
-    objectValueForTableColumn:(NSTableColumn *)tableColumn
+- (id)tableView:(NSTableView *)aTableView
+    objectValueForTableColumn:(NSTableColumn *)aTableColumn
             row:(NSInteger)row
 {
-	if( viewer == nil) return nil;
-	
-	NSMutableArray	*curRoiList = [[viewer roiList] objectAtIndex: [[viewer imageView] curImage]];
-	
-	if( [curRoiList count] <= row)
-		return nil;
-		
-	if( [[tableColumn identifier] isEqualToString:@"Index"])
-	{
-		return [NSString stringWithFormat:@"%d", (int) row+1];
-	}
-	
-	if( [[tableColumn identifier] isEqualToString:@"Name"])
-	{
-		return [[curRoiList objectAtIndex:row] name];
-	}
-	
-	if( [[tableColumn identifier] isEqualToString:@"area"])
-	{
-		return [NSNumber numberWithFloat:[[curRoiList objectAtIndex:row] roiArea]];
-	}
-	
-	if( [[tableColumn identifier] isEqualToString:@"volume"])
-	{
-		#ifndef OSIRIX_LIGHT
-		float volume = [viewer computeVolume:[curRoiList objectAtIndex:row] points:nil error: nil];
-		
-		if( volume)
-		{
-			if( volume < 10)
-				return [NSString stringWithFormat:@"%2.5f", volume];
-			else
-				return [NSString stringWithFormat:@"%2.2f", volume];
-		}
-		else
-		#endif
-			return [NSString stringWithString: NSLocalizedString( @"n/a", @"Abreviation for not available")];
-	}
-	
-	return nil;
+    if (viewer == nil) return nil;
+    NSMutableArray *curRoiList = [[viewer roiList] objectAtIndex:[[viewer imageView] curImage]];
+    if ([curRoiList count] <= (NSUInteger)row) return nil;
+    if ([[aTableColumn identifier] isEqualToString:@"Index"]) return [NSString stringWithFormat:@"%d", (int)row + 1];
+    if ([[aTableColumn identifier] isEqualToString:@"Name"]) return [[curRoiList objectAtIndex:row] name];
+    if ([[aTableColumn identifier] isEqualToString:@"area"]) return [NSNumber numberWithFloat:[[curRoiList objectAtIndex:row] roiArea]];
+    return nil;
 }
 
-// delegate method setROIMode
-
 -(void) CloseViewerNotification:(NSNotification*) note
-{	
-	if( [note object] == viewer)
-	{
+{
+    if( [note object] == viewer)
+    {
         viewer = nil;
-        
-		NSLog( @"ROIManager CloseViewerNotification");
-		
-		[[self window] close];
-	}
+        NSLog( @"ROIManager CloseViewerNotification");
+        [[self window] close];
+    }
 }
 
 - (void)windowWillClose:(NSNotification *)notification
 {
-	[[self window] setAcceptsMouseMovedEvents: NO];
-	
-	[[NSNotificationCenter defaultCenter] removeObserver: self];
- 
-	NSLog( @"ROIManager windowWillClose");
-	
-	[self autorelease];
+    [[self window] setAcceptsMouseMovedEvents: NO];
+    [[NSNotificationCenter defaultCenter] removeObserver: self];
+    NSLog( @"ROIManager windowWillClose");
+    [self autorelease];
 }
 
 - (void) dealloc
 {
-	NSLog( @"ROIManager dealloc");
-	[tableView setDataSource: nil];
-	viewer = nil;
-	
+    NSLog( @"ROIManager dealloc");
+    _swiftBridge.onRenameRow = nil;
+    _swiftBridge.onDeleteRows = nil;
+    [_swiftBridge release];
+    [tableView setDataSource: nil];
+    viewer = nil;
     [[NSNotificationCenter defaultCenter] removeObserver: self];
-	
-	[super dealloc];
+    [super dealloc];
 }
 @end

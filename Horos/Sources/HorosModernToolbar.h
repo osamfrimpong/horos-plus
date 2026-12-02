@@ -68,7 +68,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// Refreshes icons/theme across all hosted windows.
 + (void)refreshAllHostsWithLegacyIcons:(BOOL)useLegacy;
 
-@property (nonatomic, readonly, nullable) HorosModernToolbarView *toolbarView;
+@property (nonatomic, readonly, nullable) NSView *toolbarView;
 @property (nonatomic, readonly, assign, nullable) NSToolbar *backingToolbar;
 
 - (void)reloadItems;

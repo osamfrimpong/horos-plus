@@ -51,6 +51,13 @@
 #import "NSThread+N2.h"
 #import "NSUserDefaults+OsiriX.h"
 #import "N2Stuff.h"
+#import "Horos-Swift.h"
+
+@interface SendController ()
+{
+    HorosSendSheetBridge *_swiftBridge;
+}
+@end
 
 static volatile int sendControllerObjects = 0;
 
@@ -275,23 +282,104 @@ static volatile int sendControllerObjects = 0;
 }
 
 
+- (void)syncSendSheetSwiftUI
+{
+    if (!_swiftBridge) return;
+    NSArray *servers = [DCMNetServiceDelegate DICOMServersListSendOnly:YES QROnly:NO];
+    NSMutableArray<HorosSendDestinationDTO *> *dtos = [NSMutableArray arrayWithCapacity:servers.count];
+    for (NSUInteger i = 0; i < servers.count; i++) {
+        NSDictionary *d = [servers objectAtIndex:i];
+        NSString *aet = [d objectForKey:@"AETitle"] ?: @"";
+        NSString *desc = [d objectForKey:@"Description"] ?: @"";
+        NSString *name = desc.length ? [NSString stringWithFormat:@"%@ - %@", aet, desc] : aet;
+        NSString *addr = [NSString stringWithFormat:@"%@:%@", [d objectForKey:@"Address"] ?: @"", [d objectForKey:@"Port"] ?: @""];
+        HorosSendDestinationDTO *dto = [[[HorosSendDestinationDTO alloc] initWithIndex:(NSInteger)i
+                                                                                  name:name
+                                                                               aeTitle:aet
+                                                                        addressAndPort:addr] autorelease];
+        [dtos addObject:dto];
+    }
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    NSInteger ts = [ud integerForKey:@"syntaxListOffis"];
+    BOOL sendROIs = [ud boolForKey:@"sendROIs"];
+    NSInteger threads = MAX(1, [ud integerForKey:@"SendControllerConcurrentThreads"]);
+    [_swiftBridge updateWithDestinations:dtos
+                     selectedServerIndex:_serverIndex
+                           fileCountText:(_numberFiles ?: @"0")
+                            keyImageMode:_keyImageIndex
+                            hasKeyImages:[self hasKeyImages]
+                    hasSecondaryCaptures:[self hasSecondaryCapturesImages]
+                          transferSyntax:ts
+                                sendROIs:sendROIs
+                       concurrentThreads:threads];
+}
+
 - (void) windowDidLoad
 {
     [super windowDidLoad];
-    
+
+    NSWindow *win = [self window];
+    [win setContentSize:NSMakeSize(500, 420)];
+
+    _swiftBridge = [[HorosSendSheetBridge alloc] init];
+    __weak SendController *weakSelf = self;
+    _swiftBridge.onSelectServer = ^(NSInteger idx) {
+        SendController *strongSelf = weakSelf;
+        if (!strongSelf) return;
+        strongSelf->_serverIndex = idx;
+        [[NSUserDefaults standardUserDefaults] setInteger:idx forKey:@"lastSendServer"];
+        id srv = [strongSelf server];
+        if ([srv isKindOfClass:[NSDictionary class]]) {
+            int preferredTS = [[srv objectForKey:@"TransferSyntax"] intValue];
+            [[NSUserDefaults standardUserDefaults] setInteger:preferredTS forKey:@"syntaxListOffis"];
+            if ([srv objectForKey:@"SendControllerConcurrentThreads"]) {
+                [[NSUserDefaults standardUserDefaults] setInteger:[[srv objectForKey:@"SendControllerConcurrentThreads"] intValue]
+                                                           forKey:@"SendControllerConcurrentThreads"];
+            }
+        }
+        [strongSelf syncSendSheetSwiftUI];
+    };
+    _swiftBridge.onSelectKeyImageMode = ^(NSInteger mode) {
+        [weakSelf setKeyImageIndex:(int)mode];
+    };
+    _swiftBridge.onSelectTransferSyntax = ^(NSInteger ts) {
+        [[NSUserDefaults standardUserDefaults] setInteger:ts forKey:@"syntaxListOffis"];
+    };
+    _swiftBridge.onToggleSendROIs = ^(BOOL enabled) {
+        [[NSUserDefaults standardUserDefaults] setBool:enabled forKey:@"sendROIs"];
+    };
+    _swiftBridge.onChangeThreads = ^(NSInteger threads) {
+        [[NSUserDefaults standardUserDefaults] setInteger:threads forKey:@"SendControllerConcurrentThreads"];
+    };
+    _swiftBridge.onConfirmSend = ^{
+        NSButton *okDummy = [[[NSButton alloc] init] autorelease];
+        okDummy.tag = 1;
+        [weakSelf endSelectServer:okDummy];
+    };
+    _swiftBridge.onCancel = ^{
+        NSButton *cancelDummy = [[[NSButton alloc] init] autorelease];
+        cancelDummy.tag = 0;
+        [weakSelf endSelectServer:cancelDummy];
+    };
+
+    NSView *hostedView = _swiftBridge.view;
+    hostedView.frame = win.contentView.bounds;
+    hostedView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [win setContentView:hostedView];
+
 	if 	([_files  count])
 	{
 		[self updateDestinationPopup: nil];
 		
-		int count = [[DCMNetServiceDelegate DICOMServersListSendOnly:YES QROnly:NO] count];
+		int count = (int)[[DCMNetServiceDelegate DICOMServersListSendOnly:YES QROnly:NO] count];
 		if (_serverIndex < count)
 			[newServerList selectItemAtIndex: _serverIndex];
         
 		[keyImageMatrix selectCellWithTag: _keyImageIndex];
 		
 		[self selectServer: newServerList];
+		[self syncSendSheetSwiftUI];
 	}
-
 }
 
 - (void)dealloc
@@ -304,6 +392,14 @@ static volatile int sendControllerObjects = 0;
 	sendControllerObjects--;
 	
 	NSLog(@"SendController Released");
+	_swiftBridge.onSelectServer = nil;
+	_swiftBridge.onSelectKeyImageMode = nil;
+	_swiftBridge.onSelectTransferSyntax = nil;
+	_swiftBridge.onToggleSendROIs = nil;
+	_swiftBridge.onChangeThreads = nil;
+	_swiftBridge.onConfirmSend = nil;
+	_swiftBridge.onCancel = nil;
+	[_swiftBridge release];
 	[_destinationServer release];
 	[_files release];
 	[_numberFiles release];
@@ -690,5 +786,6 @@ static int globalDCMTKSCUCounter = 0;
 		
 		[currentTitle release];
 	}
+	[self syncSendSheetSwiftUI];
 }
 @end

@@ -12,6 +12,7 @@
 #import "HorosAnnotationInspectorController.h"
 #import "HorosDicomWebWindowController.h"
 #import "HorosAISegmentationController.h"
+#import "HorosViewerInspectorController.h"
 #import "BrowserController.h"
 #import "ViewerController.h"
 #import "ROI.h"
@@ -153,10 +154,17 @@ static HorosPlusFeatures *gSharedFeatures = nil;
         [roiMenu addItem:curveStyleRoot];
     }
 
-    // 3. 2D Viewer menu additions: Clinical/Research Mode & Hanging Protocols
+    // 3. 2D Viewer menu additions: Viewer Inspector, Clinical/Research Mode & Hanging Protocols
     if (viewerMenu)
     {
         [viewerMenu addItem:[NSMenuItem separatorItem]];
+
+        NSMenuItem *viewerInspectorItem = [[[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"2D Viewer Inspector...", nil)
+                                                                      action:@selector(toggleViewerInspector:)
+                                                               keyEquivalent:@"i"] autorelease];
+        viewerInspectorItem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+        viewerInspectorItem.target = mgr;
+        [viewerMenu addItem:viewerInspectorItem];
 
         NSMenuItem *modeRoot = [[[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Viewer Mode", nil)
                                                            action:nil
@@ -234,6 +242,11 @@ static HorosPlusFeatures *gSharedFeatures = nil;
 - (void)openAISegmentation:(id)sender
 {
     [[HorosAISegmentationController sharedController] showPanelForViewer:[self frontmost2DViewer]];
+}
+
+- (void)toggleViewerInspector:(id)sender
+{
+    [[HorosViewerInspectorController sharedInspector] toggleInspectorForViewer:[self frontmost2DViewer]];
 }
 
 - (void)selectCurvedLineColor:(NSMenuItem *)sender

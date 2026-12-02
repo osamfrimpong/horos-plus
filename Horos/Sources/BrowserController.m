@@ -41,6 +41,7 @@
 
 #import "ToolbarPanel.h"
 #import "HorosUITheme.h"
+#import "HorosBrowserSwiftUIChrome.h"
 #import "DicomDatabase.h"
 #import "DicomDatabase+Routing.h"
 #import "DicomDatabase+Clean.h"
@@ -19536,6 +19537,7 @@ restart:
     [self.window setShowsToolbarButton:NO];
     [[self.window toolbar] setVisible: YES];
     [HorosUITheme applyToWindow: self.window];
+    [HorosBrowserSwiftUIChrome installOnBrowser: self];
     
     //    [self.window makeKeyAndOrderFront:nil];
     

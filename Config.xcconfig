@@ -12,5 +12,5 @@ DEVELOPMENT_TEAM = TPT6TVH8UY
 /// Architecture for which the product will be built. Only a single architecture is supported currently (arm64 or x86_64)
 ARCHS = arm64
 
-/// Target will load on this and later versions of macOS
+/// Target will load on this and later versions of macOS (C/C++ dependency baseline; Horos app target requires 14.0+)
 MACOSX_DEPLOYMENT_TARGET = 12.0

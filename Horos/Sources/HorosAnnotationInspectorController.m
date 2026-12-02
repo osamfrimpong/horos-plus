@@ -3,6 +3,7 @@
 //  Horos
 //
 //  Structured Annotation Inspector panel with live measurements, visibility toggle, delete, and JSON export.
+//  Presented via native macOS SwiftUI (HorosAnnotationInspectorBridge).
 //
 
 #import "HorosAnnotationInspectorController.h"
@@ -13,7 +14,7 @@
 #import "DicomStudy.h"
 #import "DicomSeries.h"
 #import "Notifications.h"
-#import "HorosUITheme.h"
+#import "Horos-Swift.h"
 
 @interface HorosAnnotationRow : NSObject
 @property (nonatomic, retain) ROI *roi;
@@ -36,12 +37,7 @@
 {
     ViewerController *_viewer;
     NSMutableArray *_rows;
-    NSTableView *_tableView;
-    NSTextField *_headerLabel;
-    NSTextField *_countLabel;
-    NSButton *_visibilityButton;
-    NSButton *_deleteButton;
-    NSButton *_exportButton;
+    HorosAnnotationInspectorBridge *_bridge;
 }
 @end
 
@@ -84,7 +80,7 @@ static HorosAnnotationInspectorController *gSharedInspector = nil;
 
 - (id)init
 {
-    NSPanel *panel = [[[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 380, 480)
+    NSPanel *panel = [[[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 420, 500)
                                                  styleMask:(NSWindowStyleMaskTitled |
                                                             NSWindowStyleMaskClosable |
                                                             NSWindowStyleMaskResizable |
@@ -94,15 +90,33 @@ static HorosAnnotationInspectorController *gSharedInspector = nil;
     [panel setTitle:NSLocalizedString(@"Annotations", nil)];
     [panel setFloatingPanel:YES];
     [panel setBecomesKeyOnlyIfNeeded:YES];
-    [panel setMinSize:NSMakeSize(320, 300)];
+    [panel setMinSize:NSMakeSize(340, 320)];
     [panel setFrameAutosaveName:@"HorosAnnotationInspectorPanel"];
 
     self = [super initWithWindow:panel];
     if (self)
     {
         _rows = [[NSMutableArray alloc] init];
-        [self buildUI];
-        [HorosUITheme applyToWindow:panel];
+        _bridge = [[HorosAnnotationInspectorBridge alloc] init];
+
+        __weak HorosAnnotationInspectorController *weakSelf = self;
+        _bridge.onSelectRow = ^(NSInteger rowIndex) {
+            [weakSelf selectRowAtIndex:rowIndex];
+        };
+        _bridge.onToggleVisibility = ^(NSInteger rowIndex) {
+            [weakSelf toggleVisibilityAtIndex:rowIndex];
+        };
+        _bridge.onDeleteRow = ^(NSInteger rowIndex) {
+            [weakSelf deleteAnnotationAtIndex:rowIndex];
+        };
+        _bridge.onExportJSON = ^{
+            [weakSelf exportAnnotationsJSON:nil];
+        };
+
+        NSView *hostedView = _bridge.view;
+        hostedView.frame = panel.contentView.bounds;
+        hostedView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        [panel setContentView:hostedView];
 
         NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
         [nc addObserver:self selector:@selector(handleROINotification:) name:OsirixAddROINotification object:nil];
@@ -119,93 +133,13 @@ static HorosAnnotationInspectorController *gSharedInspector = nil;
 - (void)dealloc
 {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
+    _bridge.onSelectRow = nil;
+    _bridge.onToggleVisibility = nil;
+    _bridge.onDeleteRow = nil;
+    _bridge.onExportJSON = nil;
+    [_bridge release];
     [_rows release];
     [super dealloc];
-}
-
-- (void)buildUI
-{
-    NSView *root = [[self window] contentView];
-    NSRect bounds = [root bounds];
-
-    _headerLabel = [[[NSTextField alloc] initWithFrame:NSMakeRect(12, NSHeight(bounds) - 30, NSWidth(bounds) - 104, 18)] autorelease];
-    [_headerLabel setEditable:NO];
-    [_headerLabel setSelectable:NO];
-    [_headerLabel setBezeled:NO];
-    [_headerLabel setDrawsBackground:NO];
-    [_headerLabel setFont:[NSFont boldSystemFontOfSize:12]];
-    [_headerLabel setStringValue:NSLocalizedString(@"No active 2D viewer", nil)];
-    [_headerLabel setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
-    [root addSubview:_headerLabel];
-
-    _countLabel = [[[NSTextField alloc] initWithFrame:NSMakeRect(NSWidth(bounds) - 90, NSHeight(bounds) - 30, 78, 18)] autorelease];
-    [_countLabel setEditable:NO];
-    [_countLabel setSelectable:NO];
-    [_countLabel setBezeled:NO];
-    [_countLabel setDrawsBackground:NO];
-    [_countLabel setAlignment:NSTextAlignmentRight];
-    [_countLabel setFont:[NSFont systemFontOfSize:11]];
-    [_countLabel setTextColor:[NSColor secondaryLabelColor]];
-    [_countLabel setStringValue:@"0 items"];
-    [_countLabel setAutoresizingMask:NSViewMinXMargin | NSViewMinYMargin];
-    [root addSubview:_countLabel];
-
-    NSScrollView *scroll = [[[NSScrollView alloc] initWithFrame:NSMakeRect(0, 44, NSWidth(bounds), NSHeight(bounds) - 82)] autorelease];
-    [scroll setHasVerticalScroller:YES];
-    [scroll setAutohidesScrollers:YES];
-    [scroll setBorderType:NSNoBorder];
-    [scroll setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
-
-    _tableView = [[[NSTableView alloc] initWithFrame:scroll.bounds] autorelease];
-    [_tableView setUsesAlternatingRowBackgroundColors:YES];
-    [_tableView setRowHeight:22.0];
-    [_tableView setDataSource:self];
-    [_tableView setDelegate:self];
-
-    NSTableColumn *colSlice = [[[NSTableColumn alloc] initWithIdentifier:@"slice"] autorelease];
-    [colSlice setTitle:@"#"];
-    [colSlice setWidth:36];
-    [colSlice setMinWidth:28];
-    [_tableView addTableColumn:colSlice];
-
-    NSTableColumn *colName = [[[NSTableColumn alloc] initWithIdentifier:@"name"] autorelease];
-    [colName setTitle:NSLocalizedString(@"Annotation", nil)];
-    [colName setWidth:140];
-    [colName setMinWidth:90];
-    [_tableView addTableColumn:colName];
-
-    NSTableColumn *colValue = [[[NSTableColumn alloc] initWithIdentifier:@"value"] autorelease];
-    [colValue setTitle:NSLocalizedString(@"Measurement", nil)];
-    [colValue setWidth:185];
-    [colValue setMinWidth:100];
-    [_tableView addTableColumn:colValue];
-
-    [scroll setDocumentView:_tableView];
-    [root addSubview:scroll];
-
-    _visibilityButton = [[[NSButton alloc] initWithFrame:NSMakeRect(10, 9, 86, 26)] autorelease];
-    [_visibilityButton setBezelStyle:NSBezelStyleRounded];
-    [_visibilityButton setTitle:NSLocalizedString(@"Hide", nil)];
-    [_visibilityButton setTarget:self];
-    [_visibilityButton setAction:@selector(toggleSelectedVisibility:)];
-    [_visibilityButton setAutoresizingMask:NSViewMaxXMargin | NSViewMaxYMargin];
-    [root addSubview:_visibilityButton];
-
-    _deleteButton = [[[NSButton alloc] initWithFrame:NSMakeRect(102, 9, 76, 26)] autorelease];
-    [_deleteButton setBezelStyle:NSBezelStyleRounded];
-    [_deleteButton setTitle:NSLocalizedString(@"Delete", nil)];
-    [_deleteButton setTarget:self];
-    [_deleteButton setAction:@selector(deleteSelectedAnnotation:)];
-    [_deleteButton setAutoresizingMask:NSViewMaxXMargin | NSViewMaxYMargin];
-    [root addSubview:_deleteButton];
-
-    _exportButton = [[[NSButton alloc] initWithFrame:NSMakeRect(NSWidth(bounds) - 134, 9, 124, 26)] autorelease];
-    [_exportButton setBezelStyle:NSBezelStyleRounded];
-    [_exportButton setTitle:NSLocalizedString(@"Export JSON...", nil)];
-    [_exportButton setTarget:self];
-    [_exportButton setAction:@selector(exportAnnotationsJSON:)];
-    [_exportButton setAutoresizingMask:NSViewMinXMargin | NSViewMaxYMargin];
-    [root addSubview:_exportButton];
 }
 
 - (ViewerController *)resolveActiveViewer
@@ -260,15 +194,14 @@ static HorosAnnotationInspectorController *gSharedInspector = nil;
 
     if (!viewer)
     {
-        [_headerLabel setStringValue:NSLocalizedString(@"No active 2D viewer", nil)];
-        [_countLabel setStringValue:@"0 items"];
-        [_tableView reloadData];
-        [self updateButtons];
+        [_bridge updateWithStudyTitle:NSLocalizedString(@"No active 2D viewer", nil)
+                      hasActiveViewer:NO
+                                items:@[]];
         return;
     }
 
     NSString *studyTitle = viewer.currentStudy.name ?: viewer.window.title ?: @"2D Viewer";
-    [_headerLabel setStringValue:studyTitle];
+    NSMutableArray<HorosAnnotationItemDTO *> *dtos = [NSMutableArray array];
 
     NSMutableArray *seriesRoiList = [viewer roiList];
     for (NSInteger slice = 0; slice < (NSInteger)[seriesRoiList count]; slice++)
@@ -281,52 +214,49 @@ static HorosAnnotationInspectorController *gSharedInspector = nil;
             row.sliceIndex = slice;
             row.typeLabel = [HorosAnnotationInspectorController labelForROIType:roi.type];
             row.summary = [roi summaryMeasurementString] ?: @"";
+            NSInteger idx = (NSInteger)_rows.count;
             [_rows addObject:row];
+
+            HorosAnnotationItemDTO *dto = [[[HorosAnnotationItemDTO alloc] initWithRowIndex:idx
+                                                                                sliceNumber:(slice + 1)
+                                                                                       name:(roi.name ?: @"")
+                                                                                  typeLabel:(row.typeLabel ?: @"Annotation")
+                                                                                measurement:(row.summary ?: @"")
+                                                                                   isHidden:roi.hidden] autorelease];
+            [dtos addObject:dto];
         }
     }
 
-    [_countLabel setStringValue:[NSString stringWithFormat:@"%lu %@", (unsigned long)_rows.count, _rows.count == 1 ? @"item" : @"items"]];
-    [_tableView reloadData];
-    [self updateButtons];
+    [_bridge updateWithStudyTitle:studyTitle hasActiveViewer:YES items:dtos];
 }
 
-- (void)updateButtons
+- (void)selectRowAtIndex:(NSInteger)rowIndex
 {
-    NSInteger sel = [_tableView selectedRow];
-    BOOL hasSel = (sel >= 0 && sel < (NSInteger)_rows.count);
-    [_visibilityButton setEnabled:hasSel];
-    [_deleteButton setEnabled:hasSel];
-    [_exportButton setEnabled:(_rows.count > 0)];
-
-    if (hasSel)
-    {
-        HorosAnnotationRow *row = [_rows objectAtIndex:sel];
-        [_visibilityButton setTitle:row.roi.hidden ? NSLocalizedString(@"Show", nil) : NSLocalizedString(@"Hide", nil)];
-    }
-    else
-    {
-        [_visibilityButton setTitle:NSLocalizedString(@"Hide", nil)];
-    }
-}
-
-- (IBAction)toggleSelectedVisibility:(id)sender
-{
-    NSInteger sel = [_tableView selectedRow];
-    if (sel < 0 || sel >= (NSInteger)_rows.count)
+    if (rowIndex < 0 || rowIndex >= (NSInteger)_rows.count || !_viewer)
         return;
-    HorosAnnotationRow *row = [_rows objectAtIndex:sel];
+
+    HorosAnnotationRow *row = [_rows objectAtIndex:rowIndex];
+    [_viewer setImageIndex:row.sliceIndex];
+    for (ROI *r in [[_viewer imageView] curRoiList])
+        [r setROIMode:(r == row.roi) ? ROI_selected : ROI_sleep];
+    [[_viewer imageView] setNeedsDisplay:YES];
+}
+
+- (void)toggleVisibilityAtIndex:(NSInteger)rowIndex
+{
+    if (rowIndex < 0 || rowIndex >= (NSInteger)_rows.count)
+        return;
+    HorosAnnotationRow *row = [_rows objectAtIndex:rowIndex];
     row.roi.hidden = !row.roi.hidden;
     [[_viewer imageView] setNeedsDisplay:YES];
-    [_tableView reloadData];
-    [self updateButtons];
+    [self reloadAnnotations];
 }
 
-- (IBAction)deleteSelectedAnnotation:(id)sender
+- (void)deleteAnnotationAtIndex:(NSInteger)rowIndex
 {
-    NSInteger sel = [_tableView selectedRow];
-    if (sel < 0 || sel >= (NSInteger)_rows.count || !_viewer)
+    if (rowIndex < 0 || rowIndex >= (NSInteger)_rows.count || !_viewer)
         return;
-    HorosAnnotationRow *row = [_rows objectAtIndex:sel];
+    HorosAnnotationRow *row = [_rows objectAtIndex:rowIndex];
     [_viewer addToUndoQueue:@"roi"];
     NSMutableArray *sliceROIs = [[_viewer roiList] objectAtIndex:row.sliceIndex];
     [[NSNotificationCenter defaultCenter] postNotificationName:OsirixRemoveROINotification object:row.roi userInfo:nil];
@@ -392,42 +322,11 @@ static HorosAnnotationInspectorController *gSharedInspector = nil;
     }];
 }
 
-#pragma mark - NSTableViewDataSource / Delegate
+#pragma mark - Legacy NSTableViewDataSource / Delegate Compatibility
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView
 {
     return (NSInteger)_rows.count;
-}
-
-- (id)tableView:(NSTableView *)tableView objectValueForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)rowIndex
-{
-    if (rowIndex < 0 || rowIndex >= (NSInteger)_rows.count)
-        return @"";
-    HorosAnnotationRow *row = [_rows objectAtIndex:rowIndex];
-    NSString *ident = [tableColumn identifier];
-    if ([ident isEqualToString:@"slice"])
-        return [NSString stringWithFormat:@"%ld", (long)(row.sliceIndex + 1)];
-    if ([ident isEqualToString:@"name"])
-    {
-        NSString *prefix = row.roi.hidden ? @"[Hidden] " : @"";
-        NSString *roiName = row.roi.name.length ? row.roi.name : row.typeLabel;
-        return [NSString stringWithFormat:@"%@%@", prefix, roiName];
-    }
-    return row.summary.length ? row.summary : row.typeLabel;
-}
-
-- (void)tableViewSelectionDidChange:(NSNotification *)notification
-{
-    [self updateButtons];
-    NSInteger sel = [_tableView selectedRow];
-    if (sel < 0 || sel >= (NSInteger)_rows.count || !_viewer)
-        return;
-
-    HorosAnnotationRow *row = [_rows objectAtIndex:sel];
-    [_viewer setImageIndex:row.sliceIndex];
-    for (ROI *r in [[_viewer imageView] curRoiList])
-        [r setROIMode:(r == row.roi) ? ROI_selected : ROI_sleep];
-    [[_viewer imageView] setNeedsDisplay:YES];
 }
 
 @end

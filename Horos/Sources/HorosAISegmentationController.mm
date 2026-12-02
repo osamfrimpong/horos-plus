@@ -8,7 +8,7 @@
 
 #import "HorosAISegmentationController.h"
 #import "HorosDicomWebClient.h"
-#import "HorosUITheme.h"
+#import "Horos-Swift.h"
 #import "ViewerController.h"
 #import "DCMView.h"
 #import "DCMPix.h"
@@ -31,15 +31,7 @@ static NSString * const kAISegAPIKey = @"HorosAISegmentationAPIKey";
 @interface HorosAISegmentationController ()
 {
     ViewerController *_viewer;
-    NSTextField *_apiURLField;
-    NSSecureTextField *_apiKeyField;
-    NSPopUpButton *_organPopup;
-    NSButton *_runButton;
-    NSButton *_cancelButton;
-    NSProgressIndicator *_progressBar;
-    NSTextField *_statusLabel;
-    NSTextField *_minHUField;
-    NSTextField *_maxHUField;
+    HorosAISegmentationBridge *_bridge;
     BOOL _cancelled;
     NSString *_activeJobID;
 }
@@ -58,139 +50,62 @@ static HorosAISegmentationController *gSharedAISegController = nil;
 
 - (id)init
 {
-    NSPanel *panel = [[[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 440, 360)
+    NSPanel *panel = [[[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 480, 470)
                                                  styleMask:(NSWindowStyleMaskTitled |
                                                             NSWindowStyleMaskClosable |
+                                                            NSWindowStyleMaskResizable |
                                                             NSWindowStyleMaskUtilityWindow)
                                                    backing:NSBackingStoreBuffered
                                                      defer:NO] autorelease];
     [panel setTitle:NSLocalizedString(@"AI & Threshold Segmentation", nil)];
     [panel setFloatingPanel:YES];
+    [panel setMinSize:NSMakeSize(460, 440)];
     [panel center];
 
     self = [super initWithWindow:panel];
     if (self)
     {
-        [self buildUI];
-        [HorosUITheme applyToWindow:panel];
+        NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+        NSString *savedURL = [d stringForKey:kAISegURLKey] ?: @"http://127.0.0.1:8001";
+        NSString *savedKey = [d stringForKey:kAISegAPIKey] ?: @"";
+
+        _bridge = [[HorosAISegmentationBridge alloc] initWithApiURL:savedURL apiKey:savedKey];
+
+        __weak HorosAISegmentationController *weakSelf = self;
+        _bridge.onCheckHealth = ^(NSString *url, NSString *key) {
+            [weakSelf checkSidecarHealthWithURL:url apiKey:key];
+        };
+        _bridge.onRunAI = ^(NSString *url, NSString *key, NSString *organ) {
+            [weakSelf runAISegmentationWithURL:url apiKey:key organ:organ];
+        };
+        _bridge.onCancelJob = ^{
+            [weakSelf cancelJob:nil];
+        };
+        _bridge.onApplyThreshold = ^(float minV, float maxV) {
+            [weakSelf applyThresholdMin:minV max:maxV];
+        };
+        _bridge.onLoadLocalDICOMSEG = ^{
+            [weakSelf loadLocalDICOMSEG:nil];
+        };
+
+        NSView *hostedView = _bridge.view;
+        hostedView.frame = panel.contentView.bounds;
+        hostedView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        [panel setContentView:hostedView];
     }
     return self;
 }
 
 - (void)dealloc
 {
+    _bridge.onCheckHealth = nil;
+    _bridge.onRunAI = nil;
+    _bridge.onCancelJob = nil;
+    _bridge.onApplyThreshold = nil;
+    _bridge.onLoadLocalDICOMSEG = nil;
+    [_bridge release];
     [_activeJobID release];
     [super dealloc];
-}
-
-- (NSTextField *)label:(NSString *)text frame:(NSRect)frame bold:(BOOL)bold
-{
-    NSTextField *lbl = [[[NSTextField alloc] initWithFrame:frame] autorelease];
-    [lbl setStringValue:text];
-    [lbl setEditable:NO];
-    [lbl setSelectable:NO];
-    [lbl setBezeled:NO];
-    [lbl setDrawsBackground:NO];
-    [lbl setFont:bold ? [NSFont boldSystemFontOfSize:11] : [NSFont systemFontOfSize:11]];
-    return lbl;
-}
-
-- (void)buildUI
-{
-    NSView *root = [[self window] contentView];
-    CGFloat W = NSWidth(root.bounds);
-    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
-
-    [root addSubview:[self label:@"MONAI / DICOM-SEG Sidecar" frame:NSMakeRect(16, 326, 260, 18) bold:YES]];
-
-    [root addSubview:[self label:@"API URL:" frame:NSMakeRect(16, 296, 66, 18) bold:NO]];
-    _apiURLField = [[[NSTextField alloc] initWithFrame:NSMakeRect(86, 294, W - 166, 22)] autorelease];
-    [_apiURLField setStringValue:[d stringForKey:kAISegURLKey] ?: @"http://127.0.0.1:8001"];
-    [_apiURLField setFont:[NSFont systemFontOfSize:11]];
-    [root addSubview:_apiURLField];
-
-    NSButton *healthBtn = [[[NSButton alloc] initWithFrame:NSMakeRect(W - 74, 292, 58, 26)] autorelease];
-    [healthBtn setBezelStyle:NSBezelStyleRounded];
-    [healthBtn setTitle:@"Check"];
-    [healthBtn setTarget:self];
-    [healthBtn setAction:@selector(checkSidecarHealth:)];
-    [root addSubview:healthBtn];
-
-    [root addSubview:[self label:@"API Key:" frame:NSMakeRect(16, 264, 66, 18) bold:NO]];
-    _apiKeyField = [[[NSSecureTextField alloc] initWithFrame:NSMakeRect(86, 262, W - 102, 22)] autorelease];
-    [_apiKeyField setStringValue:[d stringForKey:kAISegAPIKey] ?: @""];
-    [_apiKeyField setPlaceholderString:@"Optional X-API-Key"];
-    [_apiKeyField setFont:[NSFont systemFontOfSize:11]];
-    [root addSubview:_apiKeyField];
-
-    [root addSubview:[self label:@"Organ:" frame:NSMakeRect(16, 230, 66, 18) bold:NO]];
-    _organPopup = [[[NSPopUpButton alloc] initWithFrame:NSMakeRect(84, 226, 136, 24) pullsDown:NO] autorelease];
-    [_organPopup addItemsWithTitles:@[@"Liver", @"Spleen"]];
-    [root addSubview:_organPopup];
-
-    _runButton = [[[NSButton alloc] initWithFrame:NSMakeRect(228, 225, 116, 26)] autorelease];
-    [_runButton setBezelStyle:NSBezelStyleRounded];
-    [_runButton setTitle:@"Run AI Segment"];
-    [_runButton setTarget:self];
-    [_runButton setAction:@selector(runAISegmentation:)];
-    [root addSubview:_runButton];
-
-    _cancelButton = [[[NSButton alloc] initWithFrame:NSMakeRect(350, 225, 74, 26)] autorelease];
-    [_cancelButton setBezelStyle:NSBezelStyleRounded];
-    [_cancelButton setTitle:@"Cancel"];
-    [_cancelButton setEnabled:NO];
-    [_cancelButton setTarget:self];
-    [_cancelButton setAction:@selector(cancelJob:)];
-    [root addSubview:_cancelButton];
-
-    _progressBar = [[[NSProgressIndicator alloc] initWithFrame:NSMakeRect(16, 198, W - 32, 16)] autorelease];
-    [_progressBar setIndeterminate:NO];
-    [_progressBar setMinValue:0.0];
-    [_progressBar setMaxValue:100.0];
-    [_progressBar setDoubleValue:0.0];
-    [root addSubview:_progressBar];
-
-    _statusLabel = [self label:@"Ready. Requires a CT series in an open 2D viewer and DICOMweb/Orthanc." frame:NSMakeRect(16, 168, W - 32, 26) bold:NO];
-    [_statusLabel setTextColor:[NSColor secondaryLabelColor]];
-    [[_statusLabel cell] setWraps:YES];
-    [root addSubview:_statusLabel];
-
-    NSBox *sep = [[[NSBox alloc] initWithFrame:NSMakeRect(16, 154, W - 32, 1)] autorelease];
-    [sep setBoxType:NSBoxSeparator];
-    [root addSubview:sep];
-
-    // Local HU Threshold Segmentation + Local DICOM-SEG Import
-    [root addSubview:[self label:@"Local Threshold Segmentation (Current Slice / DICOM-SEG)" frame:NSMakeRect(16, 128, W - 32, 18) bold:YES]];
-
-    [root addSubview:[self label:@"Min HU:" frame:NSMakeRect(16, 96, 54, 18) bold:NO]];
-    _minHUField = [[[NSTextField alloc] initWithFrame:NSMakeRect(72, 94, 72, 22)] autorelease];
-    [_minHUField setStringValue:@"30"];
-    [_minHUField setFont:[NSFont systemFontOfSize:11]];
-    [root addSubview:_minHUField];
-
-    [root addSubview:[self label:@"Max HU:" frame:NSMakeRect(156, 96, 54, 18) bold:NO]];
-    _maxHUField = [[[NSTextField alloc] initWithFrame:NSMakeRect(212, 94, 72, 22)] autorelease];
-    [_maxHUField setStringValue:@"150"];
-    [_maxHUField setFont:[NSFont systemFontOfSize:11]];
-    [root addSubview:_maxHUField];
-
-    NSButton *threshBtn = [[[NSButton alloc] initWithFrame:NSMakeRect(294, 92, 130, 26)] autorelease];
-    [threshBtn setBezelStyle:NSBezelStyleRounded];
-    [threshBtn setTitle:@"Apply Threshold"];
-    [threshBtn setTarget:self];
-    [threshBtn setAction:@selector(applyThresholdSegmentation:)];
-    [root addSubview:threshBtn];
-
-    NSButton *loadSegBtn = [[[NSButton alloc] initWithFrame:NSMakeRect(16, 52, 196, 26)] autorelease];
-    [loadSegBtn setBezelStyle:NSBezelStyleRounded];
-    [loadSegBtn setTitle:@"Load Local DICOM-SEG..."];
-    [loadSegBtn setTarget:self];
-    [loadSegBtn setAction:@selector(loadLocalDICOMSEG:)];
-    [root addSubview:loadSegBtn];
-
-    NSTextField *note = [self label:@"Overlays are imported as editable Horos Brush ROIs." frame:NSMakeRect(16, 18, W - 32, 18) bold:NO];
-    [note setTextColor:[NSColor secondaryLabelColor]];
-    [root addSubview:note];
 }
 
 - (ViewerController *)resolveViewer
@@ -210,19 +125,19 @@ static HorosAISegmentationController *gSharedAISegController = nil;
     [[self window] makeKeyAndOrderFront:nil];
 }
 
-- (NSString *)normalizedAPIURL
+- (NSString *)normalizedAPIURL:(NSString *)rawURL apiKey:(NSString *)apiKey
 {
-    NSString *s = [[_apiURLField stringValue] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSString *s = [(rawURL ?: @"") stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     while ([s hasSuffix:@"/"])
         s = [s substringToIndex:s.length - 1];
     [[NSUserDefaults standardUserDefaults] setObject:s forKey:kAISegURLKey];
-    [[NSUserDefaults standardUserDefaults] setObject:[_apiKeyField stringValue] ?: @"" forKey:kAISegAPIKey];
+    [[NSUserDefaults standardUserDefaults] setObject:(apiKey ?: @"") forKey:kAISegAPIKey];
     return s;
 }
 
-- (NSMutableURLRequest *)requestForEndpoint:(NSString *)endpoint method:(NSString *)method
+- (NSMutableURLRequest *)requestForEndpoint:(NSString *)endpoint method:(NSString *)method apiURL:(NSString *)rawURL apiKey:(NSString *)apiKey
 {
-    NSString *base = [self normalizedAPIURL];
+    NSString *base = [self normalizedAPIURL:rawURL apiKey:apiKey];
     NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@%@", base, endpoint]];
     if (!url)
         return nil;
@@ -231,21 +146,20 @@ static HorosAISegmentationController *gSharedAISegController = nil;
                                                    timeoutInterval:30.0];
     [req setHTTPMethod:method];
     [req setValue:@"application/json" forHTTPHeaderField:@"Accept"];
-    NSString *key = [_apiKeyField stringValue];
-    if (key.length)
-        [req setValue:key forHTTPHeaderField:@"X-API-Key"];
+    if (apiKey.length)
+        [req setValue:apiKey forHTTPHeaderField:@"X-API-Key"];
     return req;
 }
 
-- (IBAction)checkSidecarHealth:(id)sender
+- (void)checkSidecarHealthWithURL:(NSString *)url apiKey:(NSString *)apiKey
 {
-    NSMutableURLRequest *req = [self requestForEndpoint:@"/health" method:@"GET"];
+    NSMutableURLRequest *req = [self requestForEndpoint:@"/health" method:@"GET" apiURL:url apiKey:apiKey];
     if (!req)
     {
-        [_statusLabel setStringValue:@"Invalid AI API URL."];
+        [_bridge setStatus:@"Invalid AI API URL."];
         return;
     }
-    [_statusLabel setStringValue:@"Checking AI sidecar health..."];
+    [_bridge setStatus:@"Checking AI sidecar health..."];
     NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
         NSString *msg = nil;
@@ -257,7 +171,7 @@ static HorosAISegmentationController *gSharedAISegController = nil;
             msg = [NSString stringWithFormat:@"Sidecar returned HTTP %ld.", (long)http.statusCode];
 
         dispatch_async(dispatch_get_main_queue(), ^{
-            [_statusLabel setStringValue:msg ?: @"Checked."];
+            [_bridge setStatus:(msg ?: @"Checked.")];
         });
     }];
     [task resume];
@@ -266,17 +180,16 @@ static HorosAISegmentationController *gSharedAISegController = nil;
 - (IBAction)cancelJob:(id)sender
 {
     _cancelled = YES;
-    [_runButton setEnabled:YES];
-    [_cancelButton setEnabled:NO];
-    [_statusLabel setStringValue:@"Segmentation polling cancelled."];
+    [_bridge setRunning:NO progress:0.0];
+    [_bridge setStatus:@"Segmentation polling cancelled."];
 }
 
-- (IBAction)runAISegmentation:(id)sender
+- (void)runAISegmentationWithURL:(NSString *)url apiKey:(NSString *)apiKey organ:(NSString *)organTitle
 {
     ViewerController *viewer = [self resolveViewer];
     if (!viewer)
     {
-        [_statusLabel setStringValue:@"Open a CT series in a 2D viewer first."];
+        [_bridge setStatus:@"Open a CT series in a 2D viewer first."];
         return;
     }
 
@@ -284,15 +197,18 @@ static HorosAISegmentationController *gSharedAISegController = nil;
     NSString *seriesUID = viewer.currentSeries.seriesDICOMUID;
     if (!studyUID.length || !seriesUID.length)
     {
-        [_statusLabel setStringValue:@"Active viewer is missing Study/Series Instance UIDs."];
+        [_bridge setStatus:@"Active viewer is missing Study/Series Instance UIDs."];
         return;
     }
 
-    NSString *organ = [[_organPopup titleOfSelectedItem] lowercaseString];
-    NSMutableURLRequest *req = [self requestForEndpoint:[NSString stringWithFormat:@"/api/segment/%@", organ] method:@"POST"];
+    NSString *organ = [(organTitle ?: @"liver") lowercaseString];
+    NSMutableURLRequest *req = [self requestForEndpoint:[NSString stringWithFormat:@"/api/segment/%@", organ]
+                                                 method:@"POST"
+                                                 apiURL:url
+                                                 apiKey:apiKey];
     if (!req)
     {
-        [_statusLabel setStringValue:@"Invalid AI API URL."];
+        [_bridge setStatus:@"Invalid AI API URL."];
         return;
     }
 
@@ -304,10 +220,8 @@ static HorosAISegmentationController *gSharedAISegController = nil;
     [req setHTTPBody:[NSJSONSerialization dataWithJSONObject:bodyObj options:0 error:nil]];
 
     _cancelled = NO;
-    [_runButton setEnabled:NO];
-    [_cancelButton setEnabled:YES];
-    [_progressBar setDoubleValue:5.0];
-    [_statusLabel setStringValue:[NSString stringWithFormat:@"Submitting %@ segmentation job...", organ]];
+    [_bridge setRunning:YES progress:5.0];
+    [_bridge setStatus:[NSString stringWithFormat:@"Submitting %@ segmentation job...", organ]];
 
     NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
@@ -315,9 +229,8 @@ static HorosAISegmentationController *gSharedAISegController = nil;
         {
             NSString *msg = error ? error.localizedDescription : [NSString stringWithFormat:@"AI service returned HTTP %ld.", (long)http.statusCode];
             dispatch_async(dispatch_get_main_queue(), ^{
-                [_runButton setEnabled:YES];
-                [_cancelButton setEnabled:NO];
-                [_statusLabel setStringValue:msg];
+                [_bridge setRunning:NO progress:0.0];
+                [_bridge setStatus:msg];
             });
             return;
         }
@@ -327,25 +240,32 @@ static HorosAISegmentationController *gSharedAISegController = nil;
         dispatch_async(dispatch_get_main_queue(), ^{
             if (!jobID.length)
             {
-                [_runButton setEnabled:YES];
-                [_cancelButton setEnabled:NO];
-                [_statusLabel setStringValue:@"Invalid job response from AI service."];
+                [_bridge setRunning:NO progress:0.0];
+                [_bridge setStatus:@"Invalid job response from AI service."];
                 return;
             }
             [_activeJobID release];
             _activeJobID = [jobID copy];
-            [self pollJobID:jobID studyUID:studyUID organ:organ viewer:viewer];
+            [self pollJobID:jobID studyUID:studyUID organ:organ viewer:viewer apiURL:url apiKey:apiKey];
         });
     }];
     [task resume];
 }
 
-- (void)pollJobID:(NSString *)jobID studyUID:(NSString *)studyUID organ:(NSString *)organ viewer:(ViewerController *)viewer
+- (void)pollJobID:(NSString *)jobID
+         studyUID:(NSString *)studyUID
+            organ:(NSString *)organ
+           viewer:(ViewerController *)viewer
+           apiURL:(NSString *)url
+           apiKey:(NSString *)apiKey
 {
     if (_cancelled)
         return;
 
-    NSMutableURLRequest *req = [self requestForEndpoint:[NSString stringWithFormat:@"/api/jobs/%@", jobID] method:@"GET"];
+    NSMutableURLRequest *req = [self requestForEndpoint:[NSString stringWithFormat:@"/api/jobs/%@", jobID]
+                                                 method:@"GET"
+                                                 apiURL:url
+                                                 apiKey:apiKey];
     if (!req)
         return;
 
@@ -355,9 +275,8 @@ static HorosAISegmentationController *gSharedAISegController = nil;
         if (error || !data.length)
         {
             dispatch_async(dispatch_get_main_queue(), ^{
-                [_runButton setEnabled:YES];
-                [_cancelButton setEnabled:NO];
-                [_statusLabel setStringValue:error.localizedDescription ?: @"Job polling failed."];
+                [_bridge setRunning:NO progress:0.0];
+                [_bridge setStatus:(error.localizedDescription ?: @"Job polling failed.")];
             });
             return;
         }
@@ -368,13 +287,13 @@ static HorosAISegmentationController *gSharedAISegController = nil;
         NSString *message = [job objectForKey:@"message"] ?: status ?: @"Working...";
 
         dispatch_async(dispatch_get_main_queue(), ^{
-            [_progressBar setDoubleValue:MAX(5.0, MIN(100.0, progress))];
-            [_statusLabel setStringValue:message];
+            [_bridge setProgress:MAX(5.0, MIN(100.0, progress))];
+            [_bridge setStatus:message];
 
             if ([status isEqualToString:@"queued"] || [status isEqualToString:@"running"])
             {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                    [self pollJobID:jobID studyUID:studyUID organ:organ viewer:viewer];
+                    [self pollJobID:jobID studyUID:studyUID organ:organ viewer:viewer apiURL:url apiKey:apiKey];
                 });
             }
             else if ([status isEqualToString:@"succeeded"])
@@ -386,37 +305,34 @@ static HorosAISegmentationController *gSharedAISegController = nil;
 
                 if (!segSeriesUID.length)
                 {
-                    [_runButton setEnabled:YES];
-                    [_cancelButton setEnabled:NO];
-                    [_statusLabel setStringValue:@"Job succeeded but returned no DICOM-SEG series UID."];
+                    [_bridge setRunning:NO progress:0.0];
+                    [_bridge setStatus:@"Job succeeded but returned no DICOM-SEG series UID."];
                     return;
                 }
 
-                [_statusLabel setStringValue:@"Downloading DICOM-SEG overlay via WADO-RS..."];
+                [_bridge setStatus:@"Downloading DICOM-SEG overlay via WADO-RS..."];
                 HorosDicomWebClient *web = [HorosDicomWebClient clientFromUserDefaults];
                 NSString *tmpDir = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"HorosAISeg-%@", jobID]];
                 [web retrieveSeriesForStudyUID:studyUID seriesUID:segSeriesUID toDirectory:tmpDir completion:^(NSArray *downloadedPaths, NSError *dlErr) {
-                    [_runButton setEnabled:YES];
-                    [_cancelButton setEnabled:NO];
                     if (dlErr || !downloadedPaths.count)
                     {
-                        [_statusLabel setStringValue:dlErr.localizedDescription ?: @"Failed to download DICOM-SEG."];
+                        [_bridge setRunning:NO progress:0.0];
+                        [_bridge setStatus:(dlErr.localizedDescription ?: @"Failed to download DICOM-SEG.")];
                         return;
                     }
                     NSUInteger loaded = 0;
                     for (NSString *segFile in downloadedPaths)
                         loaded += [self loadDICOMSEGFileAtPath:segFile intoViewer:viewer labelName:label];
                     [[NSFileManager defaultManager] removeItemAtPath:tmpDir error:nil];
-                    [_progressBar setDoubleValue:100.0];
-                    [_statusLabel setStringValue:[NSString stringWithFormat:@"Loaded %lu %@ slice overlay(s).", (unsigned long)loaded, label]];
+                    [_bridge setRunning:NO progress:100.0];
+                    [_bridge setStatus:[NSString stringWithFormat:@"Loaded %lu %@ slice overlay(s).", (unsigned long)loaded, label]];
                 }];
             }
             else
             {
                 NSString *errMsg = [job objectForKey:@"error"] ?: message ?: @"Segmentation failed.";
-                [_runButton setEnabled:YES];
-                [_cancelButton setEnabled:NO];
-                [_statusLabel setStringValue:errMsg];
+                [_bridge setRunning:NO progress:0.0];
+                [_bridge setStatus:errMsg];
             }
         });
     }];
@@ -428,7 +344,7 @@ static HorosAISegmentationController *gSharedAISegController = nil;
     ViewerController *viewer = [self resolveViewer];
     if (!viewer)
     {
-        [_statusLabel setStringValue:@"Open a target 2D viewer first."];
+        [_bridge setStatus:@"Open a target 2D viewer first."];
         return;
     }
 
@@ -442,7 +358,7 @@ static HorosAISegmentationController *gSharedAISegController = nil;
         if (result != NSModalResponseOK || !panel.URL)
             return;
         NSUInteger count = [self loadDICOMSEGFileAtPath:panel.URL.path intoViewer:viewer labelName:@"DICOM-SEG"];
-        [_statusLabel setStringValue:[NSString stringWithFormat:@"Loaded %lu segmentation slice overlay(s).", (unsigned long)count]];
+        [_bridge setStatus:[NSString stringWithFormat:@"Loaded %lu segmentation slice overlay(s).", (unsigned long)count]];
     }];
 }
 
@@ -593,24 +509,22 @@ static HorosAISegmentationController *gSharedAISegController = nil;
     return createdCount;
 }
 
-- (IBAction)applyThresholdSegmentation:(id)sender
+- (void)applyThresholdMin:(float)minV max:(float)maxV
 {
     ViewerController *viewer = [self resolveViewer];
     if (!viewer)
     {
-        [_statusLabel setStringValue:@"Open a 2D viewer first."];
+        [_bridge setStatus:@"Open a 2D viewer first."];
         return;
     }
 
     DCMPix *pix = [[viewer imageView] curDCM];
     if (!pix || pix.isRGB || !pix.fImage)
     {
-        [_statusLabel setStringValue:@"Threshold segmentation requires a grayscale CT/MR slice."];
+        [_bridge setStatus:@"Threshold segmentation requires a grayscale CT/MR slice."];
         return;
     }
 
-    float minV = [_minHUField floatValue];
-    float maxV = [_maxHUField floatValue];
     if (minV > maxV) { float t = minV; minV = maxV; maxV = t; }
 
     int w = (int)pix.pwidth;
@@ -635,7 +549,7 @@ static HorosAISegmentationController *gSharedAISegController = nil;
 
     if (maxX < minX || maxY < minY)
     {
-        [_statusLabel setStringValue:@"No pixels matched the selected HU threshold range."];
+        [_bridge setStatus:@"No pixels matched the selected HU threshold range."];
         return;
     }
 
@@ -674,7 +588,7 @@ static HorosAISegmentationController *gSharedAISegController = nil;
     [[[viewer imageView] curRoiList] addObject:brushROI];
     [[viewer imageView] setNeedsDisplay:YES];
     [[NSNotificationCenter defaultCenter] postNotificationName:OsirixAddROINotification object:[viewer imageView] userInfo:@{@"ROI": brushROI}];
-    [_statusLabel setStringValue:[NSString stringWithFormat:@"Created %@ brush ROI (%d×%d).", roiName, bw, bh]];
+    [_bridge setStatus:[NSString stringWithFormat:@"Created %@ brush ROI (%d×%d).", roiName, bw, bh]];
 }
 
 @end

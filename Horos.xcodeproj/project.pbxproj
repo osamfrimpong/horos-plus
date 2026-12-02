@@ -1892,6 +1892,23 @@
 		BF4108EB0B126C7800AAC648 /* DarkBox.m in Sources */ = {isa = PBXBuildFile; fileRef = BF4108E70B126C7800AAC648 /* DarkBox.m */; };
 		D4E5F6A12612020000000001 /* HorosUITheme.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000003 /* HorosUITheme.h */; };
 		D4E5F6A12612020000000002 /* HorosUITheme.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000004 /* HorosUITheme.m */; };
+		D4E5F6A12612030000000111 /* HorosDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612030000000011 /* HorosDesignSystem.swift */; };
+		D4E5F6A12612030000000112 /* HorosSwiftUIToolbarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612030000000012 /* HorosSwiftUIToolbarView.swift */; };
+		D4E5F6A12612030000000113 /* HorosAnnotationInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612030000000013 /* HorosAnnotationInspectorView.swift */; };
+		D4E5F6A12612030000000114 /* HorosDicomWebBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612030000000014 /* HorosDicomWebBrowserView.swift */; };
+		D4E5F6A12612030000000115 /* HorosAISegmentationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612030000000015 /* HorosAISegmentationView.swift */; };
+		D4E5F6A12612040000000111 /* HorosPreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612040000000011 /* HorosPreferencesView.swift */; };
+		D4E5F6A12612040000000112 /* HorosViewerInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612040000000012 /* HorosViewerInspectorView.swift */; };
+		D4E5F6A12612040000000113 /* HorosROIManagerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612040000000013 /* HorosROIManagerView.swift */; };
+		D4E5F6A12612040000000114 /* HorosLogWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612040000000014 /* HorosLogWindowView.swift */; };
+		D4E5F6A12612040000000115 /* HorosBrowserFilterBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612040000000015 /* HorosBrowserFilterBarView.swift */; };
+		D4E5F6A12612050000000111 /* HorosProgressPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612050000000011 /* HorosProgressPanelView.swift */; };
+		D4E5F6A12612050000000112 /* HorosSendSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612050000000012 /* HorosSendSheetView.swift */; };
+		D4E5F6A12612050000000113 /* HorosPluginManagerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612050000000013 /* HorosPluginManagerView.swift */; };
+		D4E5F6A12612040000000121 /* HorosViewerInspectorController.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612040000000021 /* HorosViewerInspectorController.h */; };
+		D4E5F6A12612040000000122 /* HorosBrowserSwiftUIChrome.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612040000000022 /* HorosBrowserSwiftUIChrome.h */; };
+		D4E5F6A12612040000000131 /* HorosViewerInspectorController.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612040000000031 /* HorosViewerInspectorController.m */; };
+		D4E5F6A12612040000000132 /* HorosBrowserSwiftUIChrome.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612040000000032 /* HorosBrowserSwiftUIChrome.m */; };
 		D4E5F6A12612020000000101 /* HorosLucideIconData.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000201 /* HorosLucideIconData.h */; };
 		D4E5F6A12612020000000102 /* HorosLucideIcons.h in Headers */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000202 /* HorosLucideIcons.h */; };
 		D4E5F6A12612020000000103 /* HorosLucideIcons.m in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A12612020000000203 /* HorosLucideIcons.m */; };
@@ -4489,6 +4506,24 @@
 		BF4108E70B126C7800AAC648 /* DarkBox.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = DarkBox.m; sourceTree = "<group>"; };
 		D4E5F6A12612020000000003 /* HorosUITheme.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosUITheme.h; sourceTree = "<group>"; };
 		D4E5F6A12612020000000004 /* HorosUITheme.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosUITheme.m; sourceTree = "<group>"; };
+		D4E5F6A12612030000000001 /* Horos-Bridging-Header.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "Horos-Bridging-Header.h"; sourceTree = "<group>"; };
+		D4E5F6A12612030000000011 /* HorosDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HorosDesignSystem.swift; path = SwiftUI/HorosDesignSystem.swift; sourceTree = "<group>"; };
+		D4E5F6A12612030000000012 /* HorosSwiftUIToolbarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HorosSwiftUIToolbarView.swift; path = SwiftUI/HorosSwiftUIToolbarView.swift; sourceTree = "<group>"; };
+		D4E5F6A12612030000000013 /* HorosAnnotationInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HorosAnnotationInspectorView.swift; path = SwiftUI/HorosAnnotationInspectorView.swift; sourceTree = "<group>"; };
+		D4E5F6A12612030000000014 /* HorosDicomWebBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HorosDicomWebBrowserView.swift; path = SwiftUI/HorosDicomWebBrowserView.swift; sourceTree = "<group>"; };
+		D4E5F6A12612030000000015 /* HorosAISegmentationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HorosAISegmentationView.swift; path = SwiftUI/HorosAISegmentationView.swift; sourceTree = "<group>"; };
+		D4E5F6A12612040000000011 /* HorosPreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HorosPreferencesView.swift; path = SwiftUI/HorosPreferencesView.swift; sourceTree = "<group>"; };
+		D4E5F6A12612040000000012 /* HorosViewerInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HorosViewerInspectorView.swift; path = SwiftUI/HorosViewerInspectorView.swift; sourceTree = "<group>"; };
+		D4E5F6A12612040000000013 /* HorosROIManagerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HorosROIManagerView.swift; path = SwiftUI/HorosROIManagerView.swift; sourceTree = "<group>"; };
+		D4E5F6A12612040000000014 /* HorosLogWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HorosLogWindowView.swift; path = SwiftUI/HorosLogWindowView.swift; sourceTree = "<group>"; };
+		D4E5F6A12612040000000015 /* HorosBrowserFilterBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HorosBrowserFilterBarView.swift; path = SwiftUI/HorosBrowserFilterBarView.swift; sourceTree = "<group>"; };
+		D4E5F6A12612050000000011 /* HorosProgressPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HorosProgressPanelView.swift; path = SwiftUI/HorosProgressPanelView.swift; sourceTree = "<group>"; };
+		D4E5F6A12612050000000012 /* HorosSendSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HorosSendSheetView.swift; path = SwiftUI/HorosSendSheetView.swift; sourceTree = "<group>"; };
+		D4E5F6A12612050000000013 /* HorosPluginManagerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HorosPluginManagerView.swift; path = SwiftUI/HorosPluginManagerView.swift; sourceTree = "<group>"; };
+		D4E5F6A12612040000000021 /* HorosViewerInspectorController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosViewerInspectorController.h; sourceTree = "<group>"; };
+		D4E5F6A12612040000000022 /* HorosBrowserSwiftUIChrome.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosBrowserSwiftUIChrome.h; sourceTree = "<group>"; };
+		D4E5F6A12612040000000031 /* HorosViewerInspectorController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosViewerInspectorController.m; sourceTree = "<group>"; };
+		D4E5F6A12612040000000032 /* HorosBrowserSwiftUIChrome.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosBrowserSwiftUIChrome.m; sourceTree = "<group>"; };
 		D4E5F6A12612020000000201 /* HorosLucideIconData.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosLucideIconData.h; sourceTree = "<group>"; };
 		D4E5F6A12612020000000202 /* HorosLucideIcons.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HorosLucideIcons.h; sourceTree = "<group>"; };
 		D4E5F6A12612020000000203 /* HorosLucideIcons.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HorosLucideIcons.m; sourceTree = "<group>"; };
@@ -7177,6 +7212,24 @@
 				D4E5F6A12612020000000205 /* HorosModernControls.m */,
 				D4E5F6A12612020000000206 /* HorosModernToolbar.h */,
 				D4E5F6A12612020000000207 /* HorosModernToolbar.m */,
+				D4E5F6A12612030000000001 /* Horos-Bridging-Header.h */,
+				D4E5F6A12612030000000011 /* HorosDesignSystem.swift */,
+				D4E5F6A12612030000000012 /* HorosSwiftUIToolbarView.swift */,
+				D4E5F6A12612030000000013 /* HorosAnnotationInspectorView.swift */,
+				D4E5F6A12612030000000014 /* HorosDicomWebBrowserView.swift */,
+				D4E5F6A12612030000000015 /* HorosAISegmentationView.swift */,
+				D4E5F6A12612040000000011 /* HorosPreferencesView.swift */,
+				D4E5F6A12612040000000012 /* HorosViewerInspectorView.swift */,
+				D4E5F6A12612040000000013 /* HorosROIManagerView.swift */,
+				D4E5F6A12612040000000014 /* HorosLogWindowView.swift */,
+				D4E5F6A12612040000000015 /* HorosBrowserFilterBarView.swift */,
+				D4E5F6A12612050000000011 /* HorosProgressPanelView.swift */,
+				D4E5F6A12612050000000012 /* HorosSendSheetView.swift */,
+				D4E5F6A12612050000000013 /* HorosPluginManagerView.swift */,
+				D4E5F6A12612040000000021 /* HorosViewerInspectorController.h */,
+				D4E5F6A12612040000000022 /* HorosBrowserSwiftUIChrome.h */,
+				D4E5F6A12612040000000031 /* HorosViewerInspectorController.m */,
+				D4E5F6A12612040000000032 /* HorosBrowserSwiftUIChrome.m */,
 				D4E5F6A1261202000000000A /* HorosHangingProtocols.h */,
 				D4E5F6A1261202000000000C /* HorosHangingProtocols.m */,
 				D4E5F6A1261202000000000E /* HorosViewerMode.h */,
@@ -9685,6 +9738,8 @@
 				CE6692DA0AF545F90073D923 /* printView.h in Headers */,
 				BF4108EA0B126C7800AAC648 /* DarkBox.h in Headers */,
 				D4E5F6A12612020000000001 /* HorosUITheme.h in Headers */,
+				D4E5F6A12612040000000121 /* HorosViewerInspectorController.h in Headers */,
+				D4E5F6A12612040000000122 /* HorosBrowserSwiftUIChrome.h in Headers */,
 				D4E5F6A12612020000000101 /* HorosLucideIconData.h in Headers */,
 				D4E5F6A12612020000000102 /* HorosLucideIcons.h in Headers */,
 				D4E5F6A12612020000000104 /* HorosModernControls.h in Headers */,
@@ -11391,6 +11446,21 @@
 				CE6692DB0AF545F90073D923 /* printView.m in Sources */,
 				BF4108EB0B126C7800AAC648 /* DarkBox.m in Sources */,
 				D4E5F6A12612020000000002 /* HorosUITheme.m in Sources */,
+				D4E5F6A12612030000000111 /* HorosDesignSystem.swift in Sources */,
+				D4E5F6A12612030000000112 /* HorosSwiftUIToolbarView.swift in Sources */,
+				D4E5F6A12612030000000113 /* HorosAnnotationInspectorView.swift in Sources */,
+				D4E5F6A12612030000000114 /* HorosDicomWebBrowserView.swift in Sources */,
+				D4E5F6A12612030000000115 /* HorosAISegmentationView.swift in Sources */,
+				D4E5F6A12612040000000111 /* HorosPreferencesView.swift in Sources */,
+				D4E5F6A12612040000000112 /* HorosViewerInspectorView.swift in Sources */,
+				D4E5F6A12612040000000113 /* HorosROIManagerView.swift in Sources */,
+				D4E5F6A12612040000000114 /* HorosLogWindowView.swift in Sources */,
+				D4E5F6A12612040000000115 /* HorosBrowserFilterBarView.swift in Sources */,
+				D4E5F6A12612050000000111 /* HorosProgressPanelView.swift in Sources */,
+				D4E5F6A12612050000000112 /* HorosSendSheetView.swift in Sources */,
+				D4E5F6A12612050000000113 /* HorosPluginManagerView.swift in Sources */,
+				D4E5F6A12612040000000131 /* HorosViewerInspectorController.m in Sources */,
+				D4E5F6A12612040000000132 /* HorosBrowserSwiftUIChrome.m in Sources */,
 				D4E5F6A12612020000000103 /* HorosLucideIcons.m in Sources */,
 				D4E5F6A12612020000000105 /* HorosModernControls.m in Sources */,
 				D4E5F6A12612020000000107 /* HorosModernToolbar.m in Sources */,
@@ -13408,6 +13478,14 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = F3C3F0702893A429004B2F61 /* Horos.xcconfig */;
 			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = NO;
+				DEFINES_MODULE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OBJC_BRIDGING_HEADER = "Horos/Sources/Horos-Bridging-Header.h";
+				SWIFT_OBJC_INTERFACE_HEADER_NAME = "Horos-Swift.h";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
 				AUTOMATION_APPLE_EVENTS = YES;
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CODE_SIGN_ENTITLEMENTS = Horos/Horos.entitlements;
@@ -13815,6 +13893,14 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = F3C3F0702893A429004B2F61 /* Horos.xcconfig */;
 			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = NO;
+				DEFINES_MODULE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SWIFT_COMPILATION_MODE = singlefile;
+				SWIFT_OBJC_BRIDGING_HEADER = "Horos/Sources/Horos-Bridging-Header.h";
+				SWIFT_OBJC_INTERFACE_HEADER_NAME = "Horos-Swift.h";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
 				AUTOMATION_APPLE_EVENTS = YES;
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CODE_SIGN_ENTITLEMENTS = Horos/Horos.entitlements;

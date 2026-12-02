@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- macOS and Xcode with the macOS SDK. The current project configuration builds for Apple Silicon (`arm64`) and targets macOS 12 or later.
+- macOS and Xcode with the macOS SDK. The current project configuration builds for Apple Silicon (`arm64`) and targets macOS 14 or later.
 - `cmake`, `pkg-config`, and `git-lfs` on `PATH` (for example, install them with Homebrew).
 - Enough free space and time for the native dependencies; a clean build can take 5–30 minutes or longer.
 

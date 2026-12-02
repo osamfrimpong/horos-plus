@@ -65,7 +65,9 @@ static BOOL HorosShouldSkipViewSubtree(NSView *view)
         [className isEqualToString:@"WKWebView"] ||
         [className isEqualToString:@"HorosModernToolbarView"] ||
         [className isEqualToString:@"HorosToolbarIconButton"] ||
-        [className isEqualToString:@"HorosToolbarCustomItemSlot"]) {
+        [className isEqualToString:@"HorosToolbarCustomItemSlot"] ||
+        [className containsString:@"NSHostingView"] ||
+        [className containsString:@"SwiftUI"]) {
         return YES;
     }
     return NO;

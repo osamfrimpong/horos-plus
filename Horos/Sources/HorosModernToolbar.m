@@ -18,6 +18,7 @@
 #import "HorosModernControls.h"
 #import "HorosLucideIcons.h"
 #import "HorosUITheme.h"
+#import "Horos-Swift.h"
 #import <objc/runtime.h>
 
 static char kHorosModernToolbarHostKey;
@@ -669,7 +670,7 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
 @interface HorosModernToolbarHost ()
 @property (nonatomic, assign, nullable) NSWindow *window;
 @property (nonatomic, assign, nullable) NSToolbar *backingToolbar;
-@property (nonatomic, retain, nullable) HorosModernToolbarView *toolbarView;
+@property (nonatomic, retain, nullable) HorosSwiftUIToolbarBridge *swiftToolbar;
 @property (nonatomic, retain, nullable) NSTitlebarAccessoryViewController *accessoryController;
 @property (nonatomic, retain) NSMutableArray<NSToolbarItem *> *observedItems;
 @property (nonatomic, assign) BOOL isFloatingPanel;
@@ -678,6 +679,11 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
 @end
 
 @implementation HorosModernToolbarHost
+
+- (nullable NSView *)toolbarView
+{
+    return self.swiftToolbar.view;
+}
 
 + (nullable HorosModernToolbarHost *)hostForWindow:(NSWindow *)window
 {
@@ -747,12 +753,20 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
         // for delegates, plugins, customization, and legacy ToolBarNSWindow.toolbar.delegate callers.
         _backingToolbar.visible = NO;
 
-        HorosModernToolbarView *barView = [[[HorosModernToolbarView alloc] initWithFrame:NSMakeRect(0, 0, MAX(NSWidth(window.frame), 320.0), 60.0)] autorelease];
-        barView.backingToolbar = _backingToolbar;
-        barView.useLegacyIcons = [[HorosUITheme sharedTheme] useLegacyToolbarIcons];
-        self.toolbarView = barView;
+        HorosSwiftUIToolbarBridge *bridge = [[[HorosSwiftUIToolbarBridge alloc] init] autorelease];
+        bridge.backingToolbar = _backingToolbar;
+        bridge.useLegacyIcons = [[HorosUITheme sharedTheme] useLegacyToolbarIcons];
+        __weak HorosModernToolbarHost *weakSelf = self;
+        bridge.onDisplayModeChanged = ^(BOOL showsLabels) {
+            (void)showsLabels;
+            [weakSelf updateBarHeight];
+        };
+        bridge.onCustomizeRequested = ^{
+            [weakSelf beginCustomizationSheet];
+        };
+        self.swiftToolbar = bridge;
 
-        [barView reloadItems];
+        [bridge reloadItems];
         [self startObservingToolbarItems];
 
         if (_isFloatingPanel) {
@@ -777,7 +791,7 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
 {
     [self teardown];
     [_observedItems release];
-    [_toolbarView release];
+    [_swiftToolbar release];
     [_accessoryController release];
     [super dealloc];
 }
@@ -788,10 +802,12 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [self stopObservingToolbarItems];
 
-    if (self.toolbarView) {
-        [self.toolbarView detachCustomItemViews];
-        if (self.toolbarView.superview) {
-            [self.toolbarView removeFromSuperview];
+    if (self.swiftToolbar) {
+        self.swiftToolbar.onDisplayModeChanged = nil;
+        self.swiftToolbar.onCustomizeRequested = nil;
+        [self.swiftToolbar detachCustomItemViews];
+        if (self.swiftToolbar.view.superview) {
+            [self.swiftToolbar.view removeFromSuperview];
         }
     }
 
@@ -809,7 +825,7 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
 
 - (void)syncTopInsetIfFloating
 {
-    if (!self.isFloatingPanel || !self.window || !self.toolbarView) return;
+    if (!self.isFloatingPanel || !self.window || !self.swiftToolbar) return;
     // ToolBarNSWindow shifts its frame upward by statusBarThickness so its titlebar sits behind the menu bar.
     // On notched displays where menu bar height exceeds titlebar height, inset the top cleanly.
     CGFloat frameH = NSHeight(self.window.frame);
@@ -817,33 +833,35 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
     CGFloat titlebarH = MAX(0.0, frameH - contentH);
     CGFloat menuBarH = NSStatusBar.systemStatusBar.thickness;
     CGFloat overlap = MAX(0.0, menuBarH - titlebarH);
-    if (fabs(self.toolbarView.topContentInset - overlap) > 0.5) {
-        self.toolbarView.topContentInset = overlap;
-        [self.toolbarView setNeedsLayout:YES];
+    if (fabs(self.swiftToolbar.topContentInset - overlap) > 0.5) {
+        self.swiftToolbar.topContentInset = overlap;
+        [self.swiftToolbar.view setNeedsLayout:YES];
     }
 }
 
 - (void)mountIntoFloatingPanel
 {
     NSView *contentView = self.window.contentView;
-    if (!contentView || !self.toolbarView) return;
+    NSView *barView = self.swiftToolbar.view;
+    if (!contentView || !barView) return;
 
-    self.toolbarView.frame = contentView.bounds;
-    self.toolbarView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    [contentView addSubview:self.toolbarView];
+    barView.frame = contentView.bounds;
+    barView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [contentView addSubview:barView];
     [self syncTopInsetIfFloating];
 }
 
 - (void)mountAsTitlebarAccessory
 {
-    if (!self.window || !self.toolbarView) return;
+    NSView *barView = self.swiftToolbar.view;
+    if (!self.window || !barView) return;
 
-    CGFloat barHeight = [self.toolbarView preferredBarHeight];
-    self.toolbarView.frame = NSMakeRect(0.0, 0.0, MAX(NSWidth(self.window.frame), 320.0), barHeight);
-    self.toolbarView.autoresizingMask = NSViewWidthSizable;
+    CGFloat barHeight = [self.swiftToolbar preferredBarHeight];
+    barView.frame = NSMakeRect(0.0, 0.0, MAX(NSWidth(self.window.frame), 320.0), barHeight);
+    barView.autoresizingMask = NSViewWidthSizable;
 
     NSTitlebarAccessoryViewController *vc = [[[NSTitlebarAccessoryViewController alloc] init] autorelease];
-    vc.view = self.toolbarView;
+    vc.view = barView;
     vc.layoutAttribute = NSLayoutAttributeBottom;
     vc.fullScreenMinHeight = barHeight;
 
@@ -854,14 +872,15 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
 
 - (void)updateBarHeight
 {
-    if (self.isFloatingPanel || !self.accessoryController || !self.toolbarView) return;
-    CGFloat h = [self.toolbarView preferredBarHeight];
-    NSRect f = self.toolbarView.frame;
+    NSView *barView = self.swiftToolbar.view;
+    if (self.isFloatingPanel || !self.accessoryController || !barView) return;
+    CGFloat h = [self.swiftToolbar preferredBarHeight];
+    NSRect f = barView.frame;
     if (fabs(f.size.height - h) > 0.5) {
         f.size.height = h;
-        self.toolbarView.frame = f;
+        barView.frame = f;
         self.accessoryController.fullScreenMinHeight = h;
-        [self.toolbarView setNeedsLayout:YES];
+        [barView setNeedsLayout:YES];
     }
 }
 
@@ -904,7 +923,7 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
 {
     if (context == &kHorosToolbarItemObservingContext) {
         if (!self.inCustomization) {
-            [self.toolbarView syncItemStates];
+            [self.swiftToolbar syncItemStates];
         }
         return;
     }
@@ -917,7 +936,7 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
 {
     if (self.inCustomization || !self.backingToolbar) return;
     [self stopObservingToolbarItems];
-    [self.toolbarView reloadItems];
+    [self.swiftToolbar reloadItems];
     [self startObservingToolbarItems];
     [self updateBarHeight];
     [self validateAndSyncItems];
@@ -966,19 +985,19 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
         }
     }
 
-    [self.toolbarView syncItemStates];
+    [self.swiftToolbar syncItemStates];
 }
 
 - (void)refreshAppearanceAndIcons:(BOOL)useLegacy
 {
-    self.toolbarView.useLegacyIcons = useLegacy;
+    self.swiftToolbar.useLegacyIcons = useLegacy;
     for (NSToolbarItem *item in self.backingToolbar.items) {
         if (item.view) {
             [HorosModernControls refreshIconsInCustomView:item.view useLegacyIcons:useLegacy];
         }
     }
-    [self.toolbarView syncItemStates];
-    [self.toolbarView setNeedsDisplay:YES];
+    [self.swiftToolbar syncItemStates];
+    [self.swiftToolbar.view setNeedsDisplay:YES];
 }
 
 #pragma mark - Native Customization Bridge
@@ -989,13 +1008,13 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
     self.inCustomization = YES;
 
     [self stopObservingToolbarItems];
-    [self.toolbarView detachCustomItemViews];
-    self.toolbarView.hidden = YES;
+    [self.swiftToolbar detachCustomItemViews];
+    self.swiftToolbar.view.hidden = YES;
 
     self.backingToolbar.visible = YES;
     [self.backingToolbar runCustomizationPalette:nil];
 
-    // Poll cleanly until the native customization sheet closes, then restore the flat bar
+    // Poll cleanly until the native customization sheet closes, then restore the SwiftUI bar
     [self performSelector:@selector(checkCustomizationFinished) withObject:nil afterDelay:0.25];
 }
 
@@ -1009,7 +1028,7 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
 
     self.inCustomization = NO;
     self.backingToolbar.visible = NO;
-    self.toolbarView.hidden = NO;
+    self.swiftToolbar.view.hidden = NO;
     [self reloadItems];
 }
 
@@ -1027,7 +1046,7 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
 - (void)handleWindowDidResize:(NSNotification *)note
 {
     [self syncTopInsetIfFloating];
-    [self.toolbarView setNeedsLayout:YES];
+    [self.swiftToolbar.view setNeedsLayout:YES];
 }
 
 - (void)handleWindowWillClose:(NSNotification *)note

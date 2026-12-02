@@ -47,10 +47,57 @@
 #import "DicomFile.h"
 #import "DCMView.h"
 #import "PluginManagerController.h"
+#import "Horos-Swift.h"
 #import <Foundation/NSObjCRuntime.h>
 #include <algorithm>
 
 #include "url.h"
+
+static void HorosPrefSymbolAndTint(NSString *resourceName, NSString *groupName, NSString **symbolOut, NSString **tintOut)
+{
+    static NSDictionary<NSString *, NSArray<NSString *> *> *map = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        map = [@{
+            @"OSIGeneralPreferencePanePref":     @[@"gearshape.fill",           @"gray"],
+            @"OSIDatabasePreferencePanePref":    @[@"cylinder.split.1x2.fill",  @"blue"],
+            @"OSICDPreferencePanePref":          @[@"opticaldisc.fill",         @"indigo"],
+            @"OSIHangingPreferencePanePref":     @[@"rectangle.3.group.fill",   @"purple"],
+            @"OSIHotKeysPref":                   @[@"keyboard.fill",            @"orange"],
+            @"OSIViewerPreferencePanePref":      @[@"eye.fill",                 @"blue"],
+            @"OSI3DPreferencePanePref":          @[@"cube.transparent.fill",    @"teal"],
+            @"OSIPETPreferencePane":             @[@"flame.fill",               @"orange"],
+            @"OSICustomImageAnnotations":        @[@"text.bubble.fill",         @"green"],
+            @"AYDicomPrintPref":                 @[@"printer.fill",             @"gray"],
+            @"OSIListenerPreferencePanePref":    @[@"network",                  @"cyan"],
+            @"OSILocationsPreferencePanePref":   @[@"server.rack",              @"blue"],
+            @"OSIAutoroutingPreferencePanePref": @[@"arrow.triangle.branch",    @"indigo"],
+            @"OSIWebSharingPreferencePanePref":  @[@"globe",                    @"teal"],
+            @"OSIPACSOnDemandPreferencePane":    @[@"icloud.and.arrow.down.fill", @"cyan"],
+        } retain];
+    });
+
+    NSArray<NSString *> *pair = [map objectForKey:resourceName];
+    if (pair) {
+        *symbolOut = pair[0];
+        *tintOut = pair[1];
+    } else if ([groupName isEqualToString:NSLocalizedString(@"Plugins", @"Title of Plugins section in preferences window")]) {
+        *symbolOut = @"puzzlepiece.extension.fill";
+        *tintOut = @"purple";
+    } else {
+        *symbolOut = @"slider.horizontal.3";
+        *tintOut = @"blue";
+    }
+}
+
+@interface PreferencesWindowController ()
+{
+    HorosPreferencesBridge *_swiftBridge;
+    NSMutableArray<PreferencesWindowContext *> *_paneContexts;
+    NSMutableArray<HorosPreferencePaneItemDTO *> *_paneItems;
+    NSMutableDictionary<NSString *, NSString *> *_groupByResource;
+}
+@end
 
 //static NSMutableDictionary *paneBundles = nil;
 
@@ -177,6 +224,9 @@ static const NSMutableArray* pluginPanes = [[NSMutableArray alloc] init];
     
 	self = [super initWithWindowNibName:@"PreferencesWindow"];
 	animations = [[NSMutableArray alloc] init];
+	_paneContexts = [[NSMutableArray alloc] init];
+	_paneItems = [[NSMutableArray alloc] init];
+	_groupByResource = [[NSMutableDictionary alloc] init];
     
     [self.window setDelegate: self];
     
@@ -203,6 +253,21 @@ static const NSMutableArray* pluginPanes = [[NSMutableArray alloc] init];
 	
 	PreferencesWindowContext* context = [[PreferencesWindowContext alloc] initWithTitle:title withResourceNamed:resourceName inBundle:parentBundle];
 	[panesListView addItemWithTitle:title image:image toGroupWithName:groupName context:context];
+	[_paneContexts addObject:context];
+	if (groupName.length) {
+		[_groupByResource setObject:groupName forKey:resourceName];
+	}
+
+	NSString *symbolName = @"gearshape.fill";
+	NSString *tintName = @"blue";
+	HorosPrefSymbolAndTint(resourceName, groupName ?: @"", &symbolName, &tintName);
+	HorosPreferencePaneItemDTO *dto = [[[HorosPreferencePaneItemDTO alloc] initWithResourceName:resourceName
+																						  title:(title ?: resourceName)
+																					  groupName:(groupName ?: @"Settings")
+																				   sfSymbolName:symbolName
+																					   tintName:tintName
+																				  fallbackImage:image] autorelease];
+	[_paneItems addObject:dto];
     [context release];
 }
 
@@ -307,6 +372,8 @@ static const NSMutableArray* pluginPanes = [[NSMutableArray alloc] init];
 	[authButton setImage:[NSImage imageNamed: enable? @"NSLockUnlockedTemplate" : @"NSLockLockedTemplate" ]];
 	
 	[self didChangeValueForKey:@"isUnlocked"];
+	BOOL requiresAuth = [[NSUserDefaults standardUserDefaults] boolForKey:@"AUTHENTICATION"];
+	[_swiftBridge setAuthorizationStateWithRequiresAuth:requiresAuth unlocked:[self isUnlocked]];
 
 //	[self view:pane.mainView recursiveEnable:enable];
 	
@@ -401,13 +468,35 @@ static const NSMutableArray* pluginPanes = [[NSMutableArray alloc] init];
                              withTitle:[pluginPane objectAtIndex:2]
                                  image:[pluginPane objectAtIndex:3]
                        toGroupWithName:NSLocalizedString(@"Plugins", @"Title of Plugins section in preferences window")];
-	
-    NSSize initialSize = [panesListView frame].size;
-    
-    [[self window] setContentView:panesListView];
-    
-    [self synchronizeSizeWithContent:initialSize];
-    
+
+	// Mount modern SwiftUI NavigationSplitView Settings UI
+	_swiftBridge = [[HorosPreferencesBridge alloc] init];
+	[_swiftBridge setPanes:_paneItems];
+	BOOL requiresAuth = [[NSUserDefaults standardUserDefaults] boolForKey:@"AUTHENTICATION"];
+	[_swiftBridge setAuthorizationStateWithRequiresAuth:requiresAuth unlocked:[self isUnlocked]];
+
+	__weak PreferencesWindowController *weakSelf = self;
+	_swiftBridge.onSelectPane = ^(NSString *resourceName) {
+		[weakSelf setCurrentContextWithResourceName:resourceName];
+	};
+	_swiftBridge.onToggleAuth = ^{
+		[weakSelf authAction:nil];
+	};
+
+	NSWindow *win = [self window];
+	win.styleMask |= NSWindowStyleMaskResizable;
+	[win setMinSize:NSMakeSize(820, 540)];
+	if (win.toolbar) {
+		win.toolbar.visible = NO;
+	}
+	[win setFrame:NSMakeRect(win.frame.origin.x, win.frame.origin.y, 940, 640) display:NO];
+	[win center];
+
+	NSView *hostedView = _swiftBridge.view;
+	hostedView.frame = win.contentView.bounds;
+	hostedView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	[win setContentView:hostedView];
+
     // If we need to remove a plugin with a custom pref pane
     for (NSWindow* window in [NSApp windows])
     {
@@ -420,7 +509,9 @@ static const NSMutableArray* pluginPanes = [[NSMutableArray alloc] init];
 -(void)windowDidLoad
 {
     [super windowDidLoad];
-	[self showAllAction:NULL];
+	if (_paneContexts.count > 0) {
+		[self setCurrentContext:[_paneContexts objectAtIndex:0]];
+	}
 }
 
 
@@ -444,13 +535,13 @@ static const NSMutableArray* pluginPanes = [[NSMutableArray alloc] init];
 
 -(void)setCurrentContextWithResourceName: (NSString*) name
 {
-    NSInteger panesCount = [panesListView itemsCount];
-	
-    for( NSInteger index = 0; index < panesCount; index++)
-    {
-        if( [[[panesListView contextForItemAtIndex: index] resourceName] isEqualToString: name])
-            [self setCurrentContext:[panesListView contextForItemAtIndex:index]];
-    }
+	for (PreferencesWindowContext *ctx in _paneContexts)
+	{
+		if ([ctx.resourceName isEqualToString:name]) {
+			[self setCurrentContext:ctx];
+			return;
+		}
+	}
 }
 
 
@@ -463,9 +554,6 @@ static const NSMutableArray* pluginPanes = [[NSMutableArray alloc] init];
     {
         [self willChangeValueForKey:@"currentContext"];
         
-        [self.window setContentView:[[[NSView alloc] initWithFrame:NSZeroRect] autorelease]];
-        
-        // TODO: NSUnselectNow or NSUnselectLater?
 		if (context && !context.pane.mainView)
         {
 			@try
@@ -487,43 +575,34 @@ static const NSMutableArray* pluginPanes = [[NSMutableArray alloc] init];
             [self view:currentContext.pane.mainView recursiveUnBindEnableFromObject:self withKeyPath:@"isUnlocked"];
         }
         
-        // add new view
-
-        NSString* title = NSLocalizedString(@"Horos Preferences", NULL);
-        NSSize newSize;
+        NSString* title = NSLocalizedString(@"Horos Settings", NULL);
 
         if (!context) {
-            newSize = panesListView.frame.size;
-            [self.window setContentView:panesListView];
+            [_swiftBridge clearActivePane];
         } else {
             NSView *cview = context.pane.mainView;
-            title = [title stringByAppendingFormat:@"%@%@", NSLocalizedString(@": ", @"Semicolon with space prefix and suffix (example: english ': ', french ' : ')"), context.title];
+            title = [NSString stringWithFormat:@"%@ — %@", NSLocalizedString(@"Settings", nil), context.title ?: @""];
 
             [context.pane willSelect];
-
             [self view:cview recursiveBindEnableToObject:self withKeyPath:@"isUnlocked"];
-            
-            NSView *fview = [[[PreferencesFlippedView alloc] initWithFrame:cview.frame] autorelease];
-            fview.translatesAutoresizingMaskIntoConstraints = NO;
-            [fview addSubview:cview];
-            [fview addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"|[cview]|" options:0 metrics:nil views:NSDictionaryOfVariableBindings(cview)]];
-            [fview addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|[cview]|" options:0 metrics:nil views:NSDictionaryOfVariableBindings(cview)]];
-            
-            NSScrollView *sv = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, fview.fittingSize.width, fview.fittingSize.height)];
-            sv.documentView = fview;
-            
-            sv.hasHorizontalScroller = NO;
-            sv.borderType = NSNoBorder;
-            sv.backgroundColor = [NSColor windowBackgroundColor];
-            sv.drawsBackground = YES;
-            sv.horizontalScrollElasticity = NSScrollElasticityNone;
-            sv.verticalScrollElasticity = NSScrollElasticityNone;
 
-            [self.window setContentView:sv];
-//            [sv.superview addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"|[sv]|" options:0 metrics:nil views:NSDictionaryOfVariableBindings(sv)]];
-//            [sv.superview addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|[sv]|" options:0 metrics:nil views:NSDictionaryOfVariableBindings(sv)]];
-            
-            newSize = fview.fittingSize;
+            NSSize prefSize = cview.frame.size;
+            NSSize fitting = cview.fittingSize;
+            if (fitting.width > prefSize.width) prefSize.width = fitting.width;
+            if (fitting.height > prefSize.height) prefSize.height = fitting.height;
+
+            NSString *groupName = [_groupByResource objectForKey:context.resourceName] ?: @"Settings";
+            NSString *symbolName = @"gearshape.fill";
+            NSString *tintName = @"blue";
+            HorosPrefSymbolAndTint(context.resourceName, groupName, &symbolName, &tintName);
+
+            [_swiftBridge displayPaneWithResourceName:context.resourceName
+                                                title:(context.title ?: @"")
+                                            groupName:groupName
+                                         sfSymbolName:symbolName
+                                             tintName:tintName
+                                          contentView:cview
+                                        preferredSize:prefSize];
         }
 		
         [self.window setTitle:title];
@@ -532,19 +611,20 @@ static const NSMutableArray* pluginPanes = [[NSMutableArray alloc] init];
         currentContext = context;
         [context.pane didSelect];
         
-        [self synchronizeSizeWithContent:newSize];
-        
         [self didChangeValueForKey:@"currentContext"];
-		
-//		[oldview release];
 	}
-
 }
 
 
 -(void)dealloc
 {
 	[self setCurrentContext:NULL];
+	_swiftBridge.onSelectPane = nil;
+	_swiftBridge.onToggleAuth = nil;
+	[_swiftBridge release];
+	[_paneContexts release];
+	[_paneItems release];
+	[_groupByResource release];
 	[panesListView release];
 	[animations release];
 	[super dealloc];
@@ -587,27 +667,16 @@ static const NSMutableArray* pluginPanes = [[NSMutableArray alloc] init];
 
 -(IBAction)navigationAction:(id)sender
 {
-	NSInteger index = -1;
-	if (currentContext)
-		index = [panesListView indexOfItemWithContext:currentContext];
-	
-	switch ([sender selectedSegment])
-    {
-		case 0:	--index; break;
-		case 1: ++index; break;
-	}
-	
-	NSInteger panesCount = [panesListView itemsCount];
-	if (index < 0) index = panesCount-1;
-	if (index >= panesCount) index = 0;
-	
-	[self setCurrentContext:[panesListView contextForItemAtIndex:index]];
+	NSInteger delta = ([sender selectedSegment] == 0) ? -1 : 1;
+	[_swiftBridge selectNextPaneWithDelta:delta];
 }
 
 
 -(IBAction)showAllAction:(id)sender
 {
-	[self setCurrentContext:NULL];
+	if (_paneContexts.count > 0 && !currentContext) {
+		[self setCurrentContext:[_paneContexts objectAtIndex:0]];
+	}
 }
 
 
