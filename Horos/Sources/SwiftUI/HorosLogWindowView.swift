@@ -216,6 +216,7 @@ private struct HorosLogWindowRootView: View {
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
+                    .help("Clear Search")
                 }
             }
             .padding(.horizontal, 8)

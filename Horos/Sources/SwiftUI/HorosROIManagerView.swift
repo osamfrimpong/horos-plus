@@ -153,6 +153,7 @@ private struct HorosROIManagerRootView: View {
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
+                    .help("Clear Search")
                 }
             }
             .padding(.horizontal, 8)

@@ -40,6 +40,7 @@ private final class HorosToolbarEntryModel: Identifiable {
     var isEnabled: Bool
     var isActive: Bool
     var autoDividerBefore: Bool
+    var hasOwnControlTooltips: Bool
 
     init(
         id: String,
@@ -52,7 +53,8 @@ private final class HorosToolbarEntryModel: Identifiable {
         icon: NSImage? = nil,
         isEnabled: Bool = true,
         isActive: Bool = false,
-        autoDividerBefore: Bool = false
+        autoDividerBefore: Bool = false,
+        hasOwnControlTooltips: Bool = false
     ) {
         self.id = id
         self.kind = kind
@@ -65,6 +67,7 @@ private final class HorosToolbarEntryModel: Identifiable {
         self.isEnabled = isEnabled
         self.isActive = isActive
         self.autoDividerBefore = autoDividerBefore
+        self.hasOwnControlTooltips = hasOwnControlTooltips
     }
 
     func estimatedWidth(showsLabels: Bool) -> CGFloat {
@@ -241,6 +244,7 @@ public final class HorosSwiftUIToolbarBridge: NSObject {
                 cv.autoresizingMask = []
 
                 let isWide = natSize.width >= 76
+                let hasOwnTooltips = HorosModernControls.customViewHasOwnControlTooltips(cv, forIdentifier: ident.rawValue)
                 let entry = HorosToolbarEntryModel(
                     id: uniqueID,
                     kind: .customView,
@@ -248,9 +252,10 @@ public final class HorosSwiftUIToolbarBridge: NSObject {
                     customView: cv,
                     naturalSize: natSize,
                     label: item.label,
-                    tooltip: item.toolTip ?? item.label,
+                    tooltip: HorosModernControls.toolTip(for: item),
                     isEnabled: item.isEnabled,
-                    autoDividerBefore: hasSeenVisible && (isWide || prevWasWideCluster)
+                    autoDividerBefore: hasSeenVisible && (isWide || prevWasWideCluster),
+                    hasOwnControlTooltips: hasOwnTooltips
                 )
                 built.append(entry)
                 prevWasWideCluster = isWide
@@ -266,7 +271,7 @@ public final class HorosSwiftUIToolbarBridge: NSObject {
                     kind: .iconButton,
                     toolbarItem: item,
                     label: item.label,
-                    tooltip: item.toolTip ?? item.label,
+                    tooltip: HorosModernControls.toolTip(for: item),
                     icon: icon,
                     isEnabled: item.isEnabled,
                     isActive: selectedIdent != nil && selectedIdent == ident,
@@ -289,7 +294,7 @@ public final class HorosSwiftUIToolbarBridge: NSObject {
         for entry in state.entries {
             guard let item = entry.toolbarItem else { continue }
             entry.label = item.label
-            entry.tooltip = item.toolTip ?? item.label
+            entry.tooltip = HorosModernControls.toolTip(for: item)
             entry.isEnabled = item.isEnabled
             if entry.kind == .iconButton {
                 entry.isActive = (selectedIdent != nil && selectedIdent == item.itemIdentifier)
@@ -298,6 +303,8 @@ public final class HorosSwiftUIToolbarBridge: NSObject {
                     pointSize: HorosDesignTokens.toolbarIconSize,
                     useLegacyIcons: state.useLegacyIcons
                 )
+            } else if entry.kind == .customView, let cv = entry.customView {
+                HorosModernControls.refreshDynamicTooltips(inCustomView: cv, forIdentifier: item.itemIdentifier.rawValue)
             }
         }
         state.syncRevision += 1
@@ -341,7 +348,8 @@ private struct HorosSwiftUIToolbarRootView: View {
                                     naturalSize: entry.naturalSize,
                                     label: entry.label,
                                     showsLabel: state.showsLabels,
-                                    tooltip: entry.tooltip
+                                    tooltip: entry.tooltip,
+                                    hasOwnControlTooltips: entry.hasOwnControlTooltips
                                 )
                             }
                         case .iconButton:
@@ -573,11 +581,16 @@ private struct ToolbarCustomSlotView: View {
     let label: String
     let showsLabel: Bool
     let tooltip: String
+    let hasOwnControlTooltips: Bool
 
     var body: some View {
         VStack(spacing: 2) {
-            HorosAppKitViewSlot(view: view, naturalSize: naturalSize)
-                .frame(width: naturalSize.width, height: naturalSize.height)
+            HorosAppKitViewSlot(
+                view: view,
+                naturalSize: naturalSize,
+                fallbackTooltip: hasOwnControlTooltips ? nil : tooltip
+            )
+            .frame(width: naturalSize.width, height: naturalSize.height)
 
             if showsLabel && !label.isEmpty {
                 Text(label)
@@ -586,10 +599,10 @@ private struct ToolbarCustomSlotView: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: max(naturalSize.width + 12, 80))
+                    .help(tooltip)
             }
         }
         .padding(.horizontal, 2)
-        .help(tooltip)
     }
 }
 

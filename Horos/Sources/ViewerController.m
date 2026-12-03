@@ -66,6 +66,7 @@
 #import "ToolbarPanel.h"
 #import "HorosUITheme.h"
 #import "HorosLucideIcons.h"
+#import "HorosModernControls.h"
 #import "HorosHangingProtocols.h"
 #import "HorosViewerMode.h"
 #import "ThumbnailsListPanel.h"
@@ -6205,7 +6206,7 @@ static ViewerController *draggedController = nil;
         
         [toolbarItem setTarget: self];
         [toolbarItem setAction: @selector(SyncSeries:)];
-        [toolbarItem setToolTip: NSLocalizedString(@"Syncronize slice position", nil)];
+        [toolbarItem setToolTip: NSLocalizedString(@"Synchronize slice position across series", nil)];
         if( SYNCSERIES)
         {
             [toolbarItem setLabel: NSLocalizedString(@"Sync", nil)];
@@ -6259,6 +6260,7 @@ static ViewerController *draggedController = nil;
     {
         [toolbarItem setLabel: NSLocalizedString(@"ROI Manager", nil)];
         [toolbarItem setPaletteLabel: NSLocalizedString(@"ROI Manager", nil)];
+        [toolbarItem setToolTip: NSLocalizedString(@"Open ROI Manager", nil)];
         [toolbarItem setImage: [NSImage imageNamed: ROIManagerToolbarItemIdentifier]];
         [toolbarItem setTarget: self];
         [toolbarItem setAction: @selector(roiGetManager:)];
@@ -6592,6 +6594,7 @@ static ViewerController *draggedController = nil;
         
         [toolbarItem setLabel: NSLocalizedString(@"3D Panel", nil)];
         [toolbarItem setPaletteLabel: NSLocalizedString(@"3D Panel", nil)];
+        [toolbarItem setToolTip: NSLocalizedString(@"Open 3D Volume / MPR Panel", nil)];
         [toolbarItem setImage: [NSImage imageNamed: VRPanelToolbarItemIdentifier]];
         [toolbarItem setTarget: nil];
         [toolbarItem setAction: @selector(Panel3D:)];
@@ -6600,7 +6603,7 @@ static ViewerController *draggedController = nil;
         
         [toolbarItem setLabel: NSLocalizedString(@"Flip Horizontal", nil)];
         [toolbarItem setPaletteLabel: NSLocalizedString(@"Flip Horizontal", nil)];
-        [toolbarItem setToolTip: NSLocalizedString(@"Flip image horizontallly", nil)];
+        [toolbarItem setToolTip: NSLocalizedString(@"Flip image horizontally", nil)];
         [toolbarItem setImage: [NSImage imageNamed: FlipHorizontalToolbarItemIdentifier]];
         [toolbarItem setTarget: nil];
         [toolbarItem setAction: @selector(flipHorizontal:)];
@@ -6628,6 +6631,7 @@ static ViewerController *draggedController = nil;
     {
         [toolbarItem setLabel:NSLocalizedString(@"3D Pos", nil)];
         [toolbarItem setPaletteLabel:NSLocalizedString(@"3D Pos", nil)];
+        [toolbarItem setToolTip:NSLocalizedString(@"Show 3D Position & Orientation", nil)];
         [toolbarItem setImage:[NSImage imageNamed:@"OrientationWidget.tif"]];
         [toolbarItem setTarget:nil];
         [toolbarItem setAction:@selector(threeDPanel:)];
@@ -6636,6 +6640,7 @@ static ViewerController *draggedController = nil;
     {
         [toolbarItem setLabel:NSLocalizedString(@"Navigator", nil)];
         [toolbarItem setPaletteLabel:NSLocalizedString(@"Navigator", nil)];
+        [toolbarItem setToolTip:NSLocalizedString(@"Open Series Navigator", nil)];
         [toolbarItem setImage:[NSImage imageNamed:NavigatorToolbarItemIdentifier]];
         [toolbarItem setTarget:nil];
         [toolbarItem setAction:@selector(navigator:)];
@@ -13062,15 +13067,6 @@ static float oldsetww, oldsetwl;
                         NSData *data = [SRAnnotation roiFromDICOM: str];
                         
                         if( data)
-                            [copyRoiList[ mIndex] replaceObjectAtIndex: i withObject: data];
-                        else
-                            [copyRoiList[ mIndex] replaceObjectAtIndex: i withObject: [NSData data]];
-                        
-                        //If data, we successfully unarchived from SR style ROI
-                        NSArray *array = 0L;
-                        
-                        @try
-                        {
                             if( data)
                                 array = [NSUnarchiver unarchiveObjectWithData: data];
                             else
@@ -15200,6 +15196,10 @@ static float oldsetww, oldsetwl;
     [cell setTag: roitype];
     [cell setImage: [self imageForROI: roitype]];
     [[cell image] setSize:ToolsMenuIconSize];
+    NSString *roiToolTip = [HorosModernControls toolTipForToolMode:roitype];
+    if (roiToolTip.length > 0) {
+        [toolsMatrix setToolTip:roiToolTip forCell:cell];
+    }
     
     [toolsMatrix selectCellAtRow:0 column:5];
     

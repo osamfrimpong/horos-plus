@@ -82,6 +82,24 @@ NS_ASSUME_NONNULL_BEGIN
 /// Refreshes Lucide icons inside a custom toolbar view (e.g., when switching icon modes).
 + (void)refreshIconsInCustomView:(NSView *)view useLegacyIcons:(BOOL)useLegacy;
 
+/// Returns an icon-specific tooltip for a Horos ToolMode tag (see DCMView.h).
++ (nullable NSString *)toolTipForToolMode:(NSInteger)toolMode;
+
+/// Returns an icon-specific tooltip for a Horos icon or toolbar identifier name.
++ (nullable NSString *)toolTipForIconName:(nullable NSString *)iconName;
+
+/// Resolves the most specific tooltip for a standard NSToolbarItem (accounting for
+/// dynamic icon states like Play/Pause, Sync/SyncLock, and missing controller tooltips).
++ (NSString *)toolTipForToolbarItem:(NSToolbarItem *)item;
+
+/// Returns YES if the custom toolbar view hosts subcontrols with individual per-icon
+/// tooltips (e.g., Tools matrix, Orientation matrix, Prev/Next buttons, View layouts)
+/// so outer toolbar wrappers must not shadow them with a generic group tooltip.
++ (BOOL)customViewHasOwnControlTooltips:(NSView *)view forIdentifier:(nullable NSString *)identifier;
+
+/// Refreshes dynamic per-icon tooltips inside a custom toolbar view (e.g., after an ROI tool switch).
++ (void)refreshDynamicTooltipsInCustomView:(NSView *)view forIdentifier:(nullable NSString *)identifier;
+
 @end
 
 NS_ASSUME_NONNULL_END

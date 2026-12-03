@@ -24,6 +24,7 @@ private struct HorosInspectorTool: Identifiable {
     let id: Int
     let title: String
     let symbol: String
+    let tooltip: String
 }
 
 // MARK: - Observable State & Objective-C Bridge
@@ -186,18 +187,18 @@ private struct HorosViewerInspectorRootView: View {
 
     // Matches ToolMode enum values in DCMView.h / ROI.h
     private let tools: [HorosInspectorTool] = [
-        HorosInspectorTool(id: 0,  title: "WL/WW",    symbol: "circle.lefthalf.filled"),
-        HorosInspectorTool(id: 1,  title: "Pan",      symbol: "hand.draw"),
-        HorosInspectorTool(id: 2,  title: "Zoom",     symbol: "magnifyingglass"),
-        HorosInspectorTool(id: 3,  title: "Rotate",   symbol: "rotate.right"),
-        HorosInspectorTool(id: 4,  title: "Scroll",   symbol: "arrow.up.and.down"),
-        HorosInspectorTool(id: 5,  title: "Length",   symbol: "ruler"),
-        HorosInspectorTool(id: 9,  title: "Oval",     symbol: "oval"),
-        HorosInspectorTool(id: 11, title: "Polygon",  symbol: "pentagon"),
-        HorosInspectorTool(id: 12, title: "Angle",    symbol: "angle"),
-        HorosInspectorTool(id: 14, title: "Arrow",    symbol: "arrow.up.right"),
-        HorosInspectorTool(id: 20, title: "Brush",    symbol: "paintbrush.pointed"),
-        HorosInspectorTool(id: 13, title: "Text",     symbol: "textformat")
+        HorosInspectorTool(id: 0,  title: "WL/WW",    symbol: "circle.lefthalf.filled", tooltip: "Window Level / Width (⌥ + drag)"),
+        HorosInspectorTool(id: 1,  title: "Pan",      symbol: "hand.draw",              tooltip: "Pan / Move (⌘ + drag)"),
+        HorosInspectorTool(id: 2,  title: "Zoom",     symbol: "magnifyingglass",        tooltip: "Zoom (⇧ + drag)"),
+        HorosInspectorTool(id: 3,  title: "Rotate",   symbol: "rotate.right",           tooltip: "Rotate (⌘ + ⌥ + drag)"),
+        HorosInspectorTool(id: 4,  title: "Scroll",   symbol: "arrow.up.and.down",      tooltip: "Stack / Scroll Through Slices"),
+        HorosInspectorTool(id: 5,  title: "Length",   symbol: "ruler",                  tooltip: "Length Measurement"),
+        HorosInspectorTool(id: 9,  title: "Oval",     symbol: "oval",                   tooltip: "Oval ROI"),
+        HorosInspectorTool(id: 11, title: "Polygon",  symbol: "pentagon",               tooltip: "Closed Polygon ROI"),
+        HorosInspectorTool(id: 12, title: "Angle",    symbol: "angle",                  tooltip: "Angle Measurement"),
+        HorosInspectorTool(id: 14, title: "Arrow",    symbol: "arrow.up.right",         tooltip: "Arrow Annotation"),
+        HorosInspectorTool(id: 20, title: "Brush",    symbol: "paintbrush.pointed",     tooltip: "Brush ROI"),
+        HorosInspectorTool(id: 13, title: "Text",     symbol: "textformat",             tooltip: "Text Annotation")
     ]
 
     private let quickCTPresets: [(title: String, wl: Float, ww: Float)] = [
@@ -273,6 +274,7 @@ private struct HorosViewerInspectorRootView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .disabled(state.sliceCount <= 1)
+                    .help("Previous Slice")
 
                     Slider(
                         value: $state.sliceIndex,
@@ -296,6 +298,7 @@ private struct HorosViewerInspectorRootView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .disabled(state.sliceCount <= 1)
+                    .help("Next Slice")
                 }
 
                 HStack {
@@ -412,20 +415,24 @@ private struct HorosViewerInspectorRootView: View {
                 } label: {
                     Label("Flip H", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
                 }
+                .help("Flip image horizontally")
                 Button {
                     state.onFlipVertical?()
                 } label: {
                     Label("Flip V", systemImage: "arrow.up.and.down.righttriangle.up.righttriangle.down")
                 }
+                .help("Flip image vertically")
                 Button {
                     state.onRotate90?()
                 } label: {
                     Label("90°", systemImage: "rotate.right")
                 }
+                .help("Rotate image 90° clockwise")
                 Spacer()
                 Button("Reset") {
                     state.onResetSeries?()
                 }
+                .help("Reset image to original view")
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
@@ -461,6 +468,7 @@ private struct HorosViewerInspectorRootView: View {
                         .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
                     }
                     .buttonStyle(.plain)
+                    .help(tool.tooltip)
                 }
             }
         }

@@ -38,6 +38,7 @@
 #import "options.h"
 
 #import "CPRController.h"
+#import "HorosModernControls.h"
 #import "BrowserController.h"
 #import "Wait.h"
 #import "DICOMExport.h"
@@ -1378,6 +1379,10 @@ static float deg2rad = M_PI / 180.0;
 			NSButtonCell *cell = [toolsMatrix cellAtRow:0 column:7];
 			[cell setTag: roitype];
 			[cell setImage: im];
+			NSString *roiToolTip = [HorosModernControls toolTipForToolMode:roitype];
+			if (roiToolTip.length > 0) {
+				[toolsMatrix setToolTip:roiToolTip forCell:cell];
+			}
 			
 			[toolsMatrix selectCellAtRow:0 column:7];
 		}
@@ -3894,6 +3899,7 @@ static float deg2rad = M_PI / 180.0;
 	{
 		[toolbarItem setLabel: NSLocalizedString(@"Reset",nil)];
 		[toolbarItem setPaletteLabel:NSLocalizedString(@"Reset",nil)];
+		[toolbarItem setToolTip:NSLocalizedString(@"Reset Curved MPR views to initial orientation and zoom",nil)];
 		[toolbarItem setImage: [NSImage imageNamed: @"Reset.pdf"]];
 		[toolbarItem setTarget: self];
 		[toolbarItem setAction: @selector(showWindow:)];
@@ -4018,6 +4024,7 @@ static float deg2rad = M_PI / 180.0;
 		[toolbarItem setPaletteLabel:NSLocalizedString(@"Axis",nil)];
 		
 		[toolbarItem setLabel:NSLocalizedString(@"Axis",nil)];
+		[toolbarItem setToolTip:NSLocalizedString(@"Show / Hide MPR crosshair axes",nil)];
 		if( ![[self selectedViewOnlyMPRView: YES] displayCrossLines])
 			[toolbarItem setImage:[NSImage imageNamed:@"MPRAxisHide"]];
 		else
@@ -4031,6 +4038,7 @@ static float deg2rad = M_PI / 180.0;
 		[toolbarItem setPaletteLabel:NSLocalizedString(@"CPR Axis",nil)];
 		
 		[toolbarItem setLabel:NSLocalizedString(@"CPR Axis",nil)];
+		[toolbarItem setToolTip:NSLocalizedString(@"Show / Hide Curved MPR crosshair axes",nil)];
 		if( !cprView.displayCrossLines)
 			[toolbarItem setImage:[NSImage imageNamed:@"MPRAxisHide"]];
 		else
@@ -4044,6 +4052,7 @@ static float deg2rad = M_PI / 180.0;
 		[toolbarItem setPaletteLabel:NSLocalizedString(@"Mouse Position",nil)];
 		
 		[toolbarItem setLabel:NSLocalizedString(@"Mouse Position",nil)];
+		[toolbarItem setToolTip:NSLocalizedString(@"Show / Hide synchronized 3D cursor position",nil)];
 		if( !self.displayMousePosition)
 			[toolbarItem setImage:[NSImage imageNamed:@"MPRMousePositionHide"]];
 		else

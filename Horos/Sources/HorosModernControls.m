@@ -20,6 +20,7 @@
 
 static char kHorosOriginalCellImageKey;
 static char kHorosOriginalMenuItemImageKey;
+static char kHorosOriginalSegmentImageNamesKey;
 static char kHorosCustomViewModernizedKey;
 static char kHorosCustomViewPolishedSizeKey;
 
@@ -900,6 +901,15 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
     } else if ([view isKindOfClass:[NSSegmentedControl class]]) {
         NSSegmentedControl *seg = (NSSegmentedControl *)view;
         seg.segmentStyle = NSSegmentStyleSmallSquare;
+        NSMutableArray<NSString *> *origNames = objc_getAssociatedObject(seg, &kHorosOriginalSegmentImageNamesKey);
+        if (!origNames) {
+            origNames = [NSMutableArray arrayWithCapacity:(NSUInteger)MAX(seg.segmentCount, 0)];
+            for (NSInteger i = 0; i < seg.segmentCount; i++) {
+                NSImage *img = [seg imageForSegment:i];
+                [origNames addObject:(img.name ?: @"")];
+            }
+            objc_setAssociatedObject(seg, &kHorosOriginalSegmentImageNamesKey, origNames, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
         for (NSInteger i = 0; i < seg.segmentCount; i++) {
             NSImage *img = [seg imageForSegment:i];
             if (img.name.length > 0) {
@@ -1125,9 +1135,11 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
 {
     if (!view) return;
     [self modernizeViewSubtree:view forIdentifier:identifier];
+    BOOL didInitialPolish = NO;
     if (!objc_getAssociatedObject(view, &kHorosCustomViewModernizedKey)) {
         if ([self polishSpacingForCustomView:view identifier:identifier]) {
             objc_setAssociatedObject(view, &kHorosCustomViewPolishedSizeKey, [NSValue valueWithSize:view.frame.size], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            didInitialPolish = YES;
         }
         objc_setAssociatedObject(view, &kHorosCustomViewModernizedKey, @(YES), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     } else {
@@ -1140,6 +1152,444 @@ static NSSize HorosAspectFitSize(NSSize src, CGFloat maxSide)
                 view.frame = NSMakeRect(NSMinX(view.frame), NSMinY(view.frame), polishedSize.width, polishedSize.height);
             }
         }
+    }
+    [self applyIconSpecificTooltipsToCustomView:view forIdentifier:identifier forceRefresh:didInitialPolish];
+}
+
+#pragma mark - Icon-Specific Tooltips
+
++ (nullable NSString *)toolTipForToolMode:(NSInteger)toolMode
+{
+    switch (toolMode) {
+        case 0:  return NSLocalizedString(@"Window Level / Width (⌥ + drag)", nil);        // tWL
+        case 1:  return NSLocalizedString(@"Pan / Move (⌘ + drag)", nil);                  // tTranslate
+        case 2:  return NSLocalizedString(@"Zoom (⇧ + drag)", nil);                        // tZoom
+        case 3:  return NSLocalizedString(@"Rotate (⌘ + ⌥ + drag)", nil);                  // tRotate
+        case 4:  return NSLocalizedString(@"Stack / Scroll Through Slices", nil);          // tNext
+        case 5:  return NSLocalizedString(@"Length Measurement", nil);                     // tMesure
+        case 6:  return NSLocalizedString(@"Rectangle ROI", nil);                          // tROI
+        case 7:  return NSLocalizedString(@"3D Rotate (around focal point)", nil);         // t3DRotate
+        case 8:  return NSLocalizedString(@"Move Crosshair Planes (Space to toggle)", nil);// tCross
+        case 9:  return NSLocalizedString(@"Oval ROI", nil);                               // tOval
+        case 10: return NSLocalizedString(@"Open Polygon ROI", nil);                       // tOPolygon
+        case 11: return NSLocalizedString(@"Closed Polygon ROI", nil);                     // tCPolygon
+        case 12: return NSLocalizedString(@"Angle Measurement", nil);                      // tAngle
+        case 13: return NSLocalizedString(@"Text Annotation", nil);                        // tText
+        case 14: return NSLocalizedString(@"Arrow Annotation", nil);                       // tArrow
+        case 15: return NSLocalizedString(@"Pencil ROI", nil);                             // tPencil
+        case 16: return NSLocalizedString(@"3D Point Marker", nil);                        // t3Dpoint
+        case 17: return NSLocalizedString(@"3D Sculpt / Cut (Delete, Return, or Tab)", nil);// t3DCut
+        case 18: return NSLocalizedString(@"Rotate 3D Camera", nil);                       // tCamera3D
+        case 19: return NSLocalizedString(@"2D Point Marker", nil);                        // t2DPoint
+        case 20: return NSLocalizedString(@"Brush ROI", nil);                              // tPlain
+        case 21: return NSLocalizedString(@"Bone Removal (click on bone)", nil);           // tBonesRemoval
+        case 23: return NSLocalizedString(@"Repulsor ROI", nil);                           // tRepulsor
+        case 25: return NSLocalizedString(@"ROI Selector", nil);                           // tROISelector
+        case 26: return NSLocalizedString(@"Axis Measurement", nil);                       // tAxis
+        case 27: return NSLocalizedString(@"Dynamic Angle", nil);                          // tDynAngle
+        case 28: return NSLocalizedString(@"Curved Path ROI", nil);                        // tCurvedROI
+        case 29: return NSLocalizedString(@"Perpendicular Lines (TA-GT)", nil);            // tTAGT
+        case 30: return NSLocalizedString(@"Cardiothoracic Ratio", nil);                   // tCTR
+        case 31: return NSLocalizedString(@"Bidirectional Measurement", nil);              // tBidirectional
+        case 32: return NSLocalizedString(@"Cobb Angle", nil);                             // tCobbAngle
+        case 33: return NSLocalizedString(@"Curved Line Measurement", nil);                // tCurvedLine
+        default: return nil;
+    }
+}
+
++ (NSDictionary<NSString *, NSString *> *)iconToolTipMap
+{
+    static NSDictionary<NSString *, NSString *> *map = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        map = [@{
+            // Orientation icons
+            @"AxialSmall": @"Axial Orientation",
+            @"Axial": @"Axial Orientation",
+            @"CorSmall": @"Coronal Orientation",
+            @"Cor": @"Coronal Orientation",
+            @"SagSmall": @"Sagittal Orientation",
+            @"Sag": @"Sagittal Orientation",
+            @"SagSmallOpposite": @"Sagittal (Opposite) Orientation",
+            @"SagOpposite": @"Sagittal (Opposite) Orientation",
+
+            // Mouse & ROI tool icons
+            @"WLWW": @"Window Level / Width (⌥ + drag)",
+            @"Move": @"Pan / Move (⌘ + drag)",
+            @"Zoom": @"Zoom (⇧ + drag)",
+            @"Rotate": @"Rotate (⌘ + ⌥ + drag)",
+            @"Stack": @"Stack / Scroll Through Slices",
+            @"Length": @"Length Measurement",
+            @"Rectangle": @"Rectangle ROI",
+            @"Oval": @"Oval ROI",
+            @"Angle": @"Angle Measurement",
+            @"Text": @"Text Annotation",
+            @"Arrow": @"Arrow Annotation",
+            @"Opened Polygon": @"Open Polygon ROI",
+            @"Closed Polygon": @"Closed Polygon ROI",
+            @"Pencil": @"Pencil ROI",
+            @"Point": @"Point Marker",
+            @"Brush": @"Brush ROI",
+            @"Repulsor": @"Repulsor ROI",
+            @"ROISelector": @"ROI Selector",
+            @"Axis": @"Axis Measurement",
+            @"DynamicAngle": @"Dynamic Angle",
+            @"PerpendicularLines": @"Perpendicular Lines (TA-GT)",
+            @"CardiothoracicRatio": @"Cardiothoracic Ratio",
+            @"Bidirectional": @"Bidirectional Measurement",
+            @"CobbAngle": @"Cobb Angle",
+            @"CurvedLine": @"Curved Line Measurement",
+            @"curvedROI": @"Curved Path ROI",
+            @"3DRotate": @"3D Rotate (around focal point)",
+            @"3DRotateCamera": @"Rotate 3D Camera",
+            @"3DCut": @"3D Sculpt / Cut (Delete, Return, or Tab)",
+            @"bonesRemoval": @"Bone Removal (click on bone)",
+            @"Cross": @"Move Crosshair Planes (Space to toggle)",
+
+            // 3D Scissor State icons
+            @"3DCutWrite": @"Save 3D Scissor State",
+            @"3DCutRead": @"Load 3D Scissor State",
+            @"smalltrash": @"Delete 3D Scissor State",
+
+            // MPR / CPR view layout segments
+            @"2DMPRnormalPosition": @"Standard Layout",
+            @"2DMPRhorizontalPosition": @"Horizontal Split Layout",
+            @"2DMPRverticalPosition": @"Vertical Split Layout",
+            @"normalPosition": @"Standard Layout",
+            @"horizontalPosition": @"Horizontal Split Layout",
+            @"verticalPosition": @"Vertical Split Layout",
+
+            // Custom toolbar icons
+            @"Shutter": @"ROI Shutter — Black out outside selected rectangular ROI",
+            @"Propagate": @"Propagate WL/WW, Zoom & Position Across Series",
+            @"PropagateOn": @"Propagate WL/WW, Zoom & Position Across Series",
+            @"PropagateSettings": @"Propagate WL/WW, Zoom & Position Across Series",
+            @"PathAssistant": @"Path Assistant — Automatically trace centerline",
+            @"3D": @"2D/3D Reconstruction Tools",
+            @"Reconstruction": @"2D/3D Reconstruction Tools",
+            @"WindowsTiling": @"Tile & Arrange Viewer Windows",
+            @"SeriesPopup": @"Switch Active Series",
+            @"Tiling1x1": @"1×1 Window Layout",
+            @"Tiling1x2": @"1×2 Window Layout",
+            @"Tiling2x1": @"2×1 Window Layout",
+            @"Tiling2x2": @"2×2 Window Layout",
+
+            // Standard toolbar items & dynamic state icons
+            @"Play": @"Play / Browse Series",
+            @"Pause": @"Pause Series Playback",
+            @"Sync": @"Synchronize Slice Position Across Series",
+            @"SyncLock": @"Unlock Synchronized Slice Position",
+            @"MPRAxisShow": @"Hide MPR Crosshair Axes",
+            @"MPRAxisHide": @"Show MPR Crosshair Axes",
+            @"AxisShowHide": @"Show / Hide MPR Crosshair Axes",
+            @"CPRAxisShowHide": @"Show / Hide Curved MPR Crosshair Axes",
+            @"MPRMousePositionShow": @"Hide Synchronized 3D Cursor Position",
+            @"MPRMousePositionHide": @"Show Synchronized 3D Cursor Position",
+            @"MousePositionShowHide": @"Show / Hide Synchronized 3D Cursor Position",
+            @"Reset": @"Reset View to Initial State",
+            @"BestRendering": @"Render at Highest Quality",
+            @"QTExport": @"Export Series as a Movie File",
+            @"Mail": @"Email Selected Image or Series",
+            @"ROIManager": @"Open ROI Manager",
+            @"3DPresetsPanel": @"Open 3D Volume / MPR Panel",
+            @"OrientationWidget": @"Show 3D Position & Orientation",
+            @"Navigator": @"Open Series Navigator",
+            @"Safari": @"Send Web Portal Link Notification",
+            @"NSUserAccounts": @"Assign Selected Studies to a Web Portal User",
+        } retain];
+    });
+    return map;
+}
+
++ (nullable NSString *)toolTipForIconName:(nullable NSString *)iconName
+{
+    if (iconName.length == 0) return nil;
+    NSDictionary<NSString *, NSString *> *map = [self iconToolTipMap];
+    NSString *direct = map[iconName];
+    if (direct) return NSLocalizedString(direct, nil);
+
+    NSString *base = [iconName stringByDeletingPathExtension];
+    if (base.length > 0 && ![base isEqualToString:iconName]) {
+        NSString *byBase = map[base];
+        if (byBase) return NSLocalizedString(byBase, nil);
+    }
+    return nil;
+}
+
++ (NSString *)toolTipForToolbarItem:(NSToolbarItem *)item
+{
+    if (!item) return @"";
+
+    // Dynamic state-aware icons take precedence so toggled states reflect their live action.
+    NSString *imageName = item.image.name;
+    NSString *imageBase = [imageName stringByDeletingPathExtension];
+    if ([imageBase isEqualToString:@"Play"] ||
+        [imageBase isEqualToString:@"Pause"] ||
+        [imageBase isEqualToString:@"Sync"] ||
+        [imageBase isEqualToString:@"SyncLock"] ||
+        [imageBase isEqualToString:@"MPRAxisShow"] ||
+        [imageBase isEqualToString:@"MPRAxisHide"] ||
+        [imageBase isEqualToString:@"MPRMousePositionShow"] ||
+        [imageBase isEqualToString:@"MPRMousePositionHide"]) {
+        NSString *dynamicTip = [self toolTipForIconName:imageBase];
+        if (dynamicTip.length > 0) {
+            return dynamicTip;
+        }
+    }
+
+    NSString *existing = item.toolTip;
+    NSString *label = item.label ?: @"";
+
+    // Use the controller's explicit tooltip when it is descriptive (not nil, empty, or identical to a short label).
+    if (existing.length > 0 && ![existing isEqualToString:label]) {
+        return existing;
+    }
+
+    // Look up a descriptive icon-specific tooltip by identifier or image name.
+    NSString *byIdent = [self toolTipForIconName:item.itemIdentifier];
+    if (byIdent.length > 0) {
+        return byIdent;
+    }
+    NSString *byImg = [self toolTipForIconName:imageName];
+    if (byImg.length > 0) {
+        return byImg;
+    }
+
+    return existing.length > 0 ? existing : label;
+}
+
++ (BOOL)viewSubtreeContainsMultiControlTooltips:(NSView *)view
+{
+    if (!view) return NO;
+    if ([view isKindOfClass:[NSMatrix class]]) {
+        NSMatrix *m = (NSMatrix *)view;
+        if (m.cells.count > 1) return YES;
+    } else if ([view isKindOfClass:[NSSegmentedControl class]]) {
+        NSSegmentedControl *s = (NSSegmentedControl *)view;
+        if (s.segmentCount > 1) return YES;
+    }
+
+    NSInteger buttonCount = 0;
+    NSInteger popUpCount = 0;
+    for (NSView *sub in view.subviews) {
+        if ([sub isKindOfClass:[NSPopUpButton class]]) {
+            popUpCount++;
+        } else if ([sub isKindOfClass:[NSButton class]]) {
+            buttonCount++;
+        }
+        if ([self viewSubtreeContainsMultiControlTooltips:sub]) {
+            return YES;
+        }
+    }
+    return (buttonCount > 1 || popUpCount > 1);
+}
+
++ (BOOL)customViewHasOwnControlTooltips:(NSView *)view forIdentifier:(nullable NSString *)identifier
+{
+    if (!view) return NO;
+    if ([identifier isEqualToString:@"Tools"] ||
+        [identifier isEqualToString:@"tbTools"] ||
+        [identifier isEqualToString:@"Orientation"] ||
+        [identifier isEqualToString:@"OrientationsView"] ||
+        [identifier isEqualToString:@"Patient"] ||
+        [identifier isEqualToString:@"Series"] ||
+        [identifier isEqualToString:@"ViewsPosition"] ||
+        [identifier isEqualToString:@"tbViewsPosition"] ||
+        [identifier isEqualToString:@"ScissorState"] ||
+        [identifier isEqualToString:@"Subtraction"] ||
+        [identifier isEqualToString:@"Annotations"] ||
+        [identifier isEqualToString:@"WLWW"] ||
+        [identifier isEqualToString:@"tbWLWW"]) {
+        return YES;
+    }
+    return [self viewSubtreeContainsMultiControlTooltips:view];
+}
+
++ (BOOL)matrixLooksLikeToolsMatrix:(NSMatrix *)matrix forIdentifier:(nullable NSString *)identifier
+{
+    if ([identifier isEqualToString:@"Tools"] || [identifier isEqualToString:@"tbTools"]) {
+        return YES;
+    }
+    for (NSCell *c in matrix.cells) {
+        NSImage *orig = objc_getAssociatedObject(c, &kHorosOriginalCellImageKey) ?: c.image;
+        NSString *name = [orig.name stringByDeletingPathExtension];
+        if ([name isEqualToString:@"WLWW"] ||
+            [name isEqualToString:@"Move"] ||
+            [name isEqualToString:@"Zoom"] ||
+            [name isEqualToString:@"3DRotate"]) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
++ (void)applyIconSpecificTooltipsToSubtree:(NSView *)view
+                             forIdentifier:(nullable NSString *)identifier
+                              forceRefresh:(BOOL)forceRefresh
+{
+    if (!view) return;
+
+    if ([view isKindOfClass:[NSMatrix class]]) {
+        NSMatrix *matrix = (NSMatrix *)view;
+        NSCell *proto = matrix.prototype;
+        NSString *protoRole = [proto isKindOfClass:[NSButtonCell class]] ? [proto accessibilityRole] : nil;
+        BOOL isRadioOrCheck = ([protoRole isEqualToString:NSAccessibilityRadioButtonRole] ||
+                               [protoRole isEqualToString:NSAccessibilityCheckBoxRole]);
+
+        if (isRadioOrCheck) {
+            for (NSCell *cell in matrix.cells) {
+                NSString *title = cell.title ?: @"";
+                NSString *tip = nil;
+                if ([title isEqualToString:@"Left Button"] || [title isEqualToString:NSLocalizedString(@"Left Button", nil)]) {
+                    tip = NSLocalizedString(@"Assign tool to left mouse button", nil);
+                } else if ([title isEqualToString:@"Right Button"] || [title isEqualToString:NSLocalizedString(@"Right Button", nil)]) {
+                    tip = NSLocalizedString(@"Assign tool to right mouse button", nil);
+                } else if ([identifier isEqualToString:@"Annotations"]) {
+                    if ([title isEqualToString:@"None"] || [title isEqualToString:NSLocalizedString(@"None", nil)]) {
+                        tip = NSLocalizedString(@"Hide all overlay annotations", nil);
+                    } else if ([title isEqualToString:@"Basic"] || [title isEqualToString:NSLocalizedString(@"Basic", nil)]) {
+                        tip = NSLocalizedString(@"Show basic patient and image annotations", nil);
+                    } else if ([title isEqualToString:@"Graphic"] || [title isEqualToString:NSLocalizedString(@"Graphic", nil)]) {
+                        tip = NSLocalizedString(@"Show graphics and ROIs only", nil);
+                    } else if ([title isEqualToString:@"Full"] || [title isEqualToString:NSLocalizedString(@"Full", nil)]) {
+                        tip = NSLocalizedString(@"Show full DICOM annotations", nil);
+                    }
+                }
+                if (tip.length > 0) {
+                    NSString *existing = [matrix toolTipForCell:cell];
+                    if (forceRefresh || ![existing isEqualToString:tip]) {
+                        [matrix setToolTip:tip forCell:cell];
+                    }
+                }
+            }
+        } else {
+            BOOL isTools = [self matrixLooksLikeToolsMatrix:matrix forIdentifier:identifier];
+            for (NSCell *cell in matrix.cells) {
+                if (![cell isKindOfClass:[NSButtonCell class]]) continue;
+                NSImage *orig = objc_getAssociatedObject(cell, &kHorosOriginalCellImageKey) ?: cell.image;
+                NSString *tip = nil;
+                if (isTools) {
+                    tip = [self toolTipForToolMode:cell.tag];
+                }
+                if (tip.length == 0) {
+                    tip = [self toolTipForIconName:orig.name];
+                }
+                if (tip.length == 0) {
+                    tip = [matrix toolTipForCell:cell];
+                }
+                if (tip.length > 0) {
+                    NSString *existing = [matrix toolTipForCell:cell];
+                    if (forceRefresh || ![existing isEqualToString:tip]) {
+                        [matrix setToolTip:tip forCell:cell];
+                    }
+                }
+            }
+        }
+    } else if ([view isKindOfClass:[NSSegmentedControl class]]) {
+        NSSegmentedControl *seg = (NSSegmentedControl *)view;
+        NSArray<NSString *> *origNames = objc_getAssociatedObject(seg, &kHorosOriginalSegmentImageNamesKey);
+        for (NSInteger i = 0; i < seg.segmentCount; i++) {
+            NSString *origName = (i < (NSInteger)origNames.count) ? origNames[(NSUInteger)i] : [seg imageForSegment:i].name;
+            NSString *tip = [self toolTipForIconName:origName];
+            if (tip.length == 0) {
+                NSString *segLabel = [seg labelForSegment:i];
+                if (segLabel.length > 0) {
+                    tip = segLabel;
+                }
+            }
+            if (tip.length > 0) {
+                NSString *existing = [seg toolTipForSegment:i];
+                if (forceRefresh || ![existing isEqualToString:tip]) {
+                    [seg setToolTip:tip forSegment:i];
+                }
+            }
+        }
+    } else if ([view isKindOfClass:[NSPopUpButton class]]) {
+        NSPopUpButton *popUp = (NSPopUpButton *)view;
+        NSString *tip = nil;
+        if (([identifier isEqualToString:@"Tools"] || [identifier isEqualToString:@"tbTools"]) &&
+            NSWidth(popUp.frame) <= 24.0) {
+            tip = NSLocalizedString(@"Choose ROI Tool", nil);
+        } else if ([identifier isEqualToString:@"Reconstruction"]) {
+            tip = NSLocalizedString(@"2D/3D Reconstruction Tools", nil);
+        } else if ([identifier isEqualToString:@"WindowsTiling"]) {
+            tip = NSLocalizedString(@"Tile & Arrange Viewer Windows", nil);
+        } else if ([identifier isEqualToString:@"SeriesPopup"]) {
+            tip = NSLocalizedString(@"Switch Active Series", nil);
+        }
+        if (tip.length > 0 && (forceRefresh || ![popUp.toolTip isEqualToString:tip])) {
+            popUp.toolTip = tip;
+        }
+    } else if ([view isKindOfClass:[NSButton class]]) {
+        NSButton *btn = (NSButton *)view;
+        NSImage *orig = objc_getAssociatedObject(btn, &kHorosOriginalCellImageKey) ?: btn.image;
+        NSString *origBase = [orig.name stringByDeletingPathExtension];
+        NSString *tip = nil;
+        if ([identifier isEqualToString:@"Patient"]) {
+            tip = (btn.tag < 0 || [origBase isEqualToString:@"Prev"])
+                ? NSLocalizedString(@"Previous Patient", nil)
+                : NSLocalizedString(@"Next Patient", nil);
+        } else if ([identifier isEqualToString:@"Series"]) {
+            tip = (btn.tag < 0 || [origBase isEqualToString:@"Prev"])
+                ? NSLocalizedString(@"Previous Series (⌘←)", nil)
+                : NSLocalizedString(@"Next Series (⌘→)", nil);
+        } else {
+            tip = [self toolTipForIconName:orig.name];
+        }
+        if (tip.length > 0 && (forceRefresh || ![btn.toolTip isEqualToString:tip])) {
+            btn.toolTip = tip;
+        }
+    }
+
+    // Assign per-dropdown tooltips inside the WL/WW + CLUT + Opacity cluster.
+    if ([identifier isEqualToString:@"WLWW"] || [identifier isEqualToString:@"tbWLWW"]) {
+        NSMutableArray<NSPopUpButton *> *popUps = [NSMutableArray array];
+        for (NSView *sub in view.subviews) {
+            if ([sub isKindOfClass:[NSPopUpButton class]]) {
+                [popUps addObject:(NSPopUpButton *)sub];
+            }
+        }
+        if (popUps.count == 3) {
+            [popUps sortUsingComparator:^NSComparisonResult(NSView *a, NSView *b) {
+                if (NSMinY(a.frame) > NSMinY(b.frame)) return NSOrderedAscending;
+                if (NSMinY(a.frame) < NSMinY(b.frame)) return NSOrderedDescending;
+                return NSOrderedSame;
+            }];
+            NSArray<NSString *> *tips = @[
+                NSLocalizedString(@"Window Level / Window Width Preset", nil),
+                NSLocalizedString(@"Color Lookup Table (CLUT)", nil),
+                NSLocalizedString(@"Opacity Transfer Function", nil)
+            ];
+            for (NSUInteger i = 0; i < 3; i++) {
+                if (forceRefresh || ![popUps[i].toolTip isEqualToString:tips[i]]) {
+                    popUps[i].toolTip = tips[i];
+                }
+            }
+        }
+    }
+
+    for (NSView *sub in view.subviews) {
+        [self applyIconSpecificTooltipsToSubtree:sub forIdentifier:identifier forceRefresh:forceRefresh];
+    }
+}
+
++ (void)applyIconSpecificTooltipsToCustomView:(NSView *)view
+                                forIdentifier:(nullable NSString *)identifier
+                                 forceRefresh:(BOOL)forceRefresh
+{
+    if (!view) return;
+    [self applyIconSpecificTooltipsToSubtree:view forIdentifier:identifier forceRefresh:forceRefresh];
+    // Prevent a container-level tooltip on multi-icon views from overriding individual icon tooltips.
+    if ([self customViewHasOwnControlTooltips:view forIdentifier:identifier] && view.toolTip.length > 0) {
+        view.toolTip = nil;
+    }
+}
+
++ (void)refreshDynamicTooltipsInCustomView:(NSView *)view forIdentifier:(nullable NSString *)identifier
+{
+    if (!view) return;
+    if ([identifier isEqualToString:@"Tools"] || [identifier isEqualToString:@"tbTools"]) {
+        [self applyIconSpecificTooltipsToSubtree:view forIdentifier:identifier forceRefresh:NO];
     }
 }
 

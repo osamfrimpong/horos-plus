@@ -133,6 +133,7 @@ private struct HorosBrowserFilterBarView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
+                        .help("Clear Search")
                     }
                 }
                 .padding(.horizontal, 9)
@@ -164,6 +165,7 @@ private struct HorosBrowserFilterBarView: View {
                                 .foregroundStyle(selected ? tint : .secondary)
                         }
                         .buttonStyle(.plain)
+                        .help(mod == "All" ? "Show all modalities" : "Filter by \(mod) studies")
                     }
                 }
 

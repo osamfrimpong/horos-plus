@@ -313,7 +313,9 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
             slot.customNaturalSize = natSize;
             slot.labelText = item.label;
             slot.showsLabel = self.showsLabels;
-            slot.toolTip = item.toolTip;
+            slot.toolTip = [HorosModernControls customViewHasOwnControlTooltips:cv forIdentifier:ident]
+                ? nil
+                : [HorosModernControls toolTipForToolbarItem:item];
             [slot addSubview:cv];
 
             BOOL isWideCluster = (natSize.width >= 76.0);
@@ -332,7 +334,7 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
             btn.representedToolbarItem = item;
             btn.showsLabel = self.showsLabels;
             btn.labelText = item.label;
-            btn.toolTip = item.toolTip ?: item.label;
+            btn.toolTip = [HorosModernControls toolTipForToolbarItem:item];
             btn.enabled = item.isEnabled;
             btn.iconPointSize = 18.0;
             btn.iconImage = [HorosModernControls modernIconForToolbarItem:item
@@ -371,7 +373,7 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
             HorosToolbarIconButton *btn = (HorosToolbarIconButton *)entry.slotView;
             btn.showsLabel = self.showsLabels;
             btn.labelText = item.label;
-            btn.toolTip = item.toolTip ?: item.label;
+            btn.toolTip = [HorosModernControls toolTipForToolbarItem:item];
             btn.enabled = item.isEnabled;
             btn.active = (selectedIdent != nil && [selectedIdent isEqualToString:item.itemIdentifier]);
             btn.iconImage = [HorosModernControls modernIconForToolbarItem:item
@@ -382,7 +384,10 @@ typedef NS_ENUM(NSInteger, HorosToolbarSlotKind) {
             HorosToolbarCustomItemSlot *slot = (HorosToolbarCustomItemSlot *)entry.slotView;
             slot.showsLabel = self.showsLabels;
             slot.labelText = item.label;
-            slot.toolTip = item.toolTip;
+            slot.toolTip = [HorosModernControls customViewHasOwnControlTooltips:slot.hostedCustomView forIdentifier:item.itemIdentifier]
+                ? nil
+                : [HorosModernControls toolTipForToolbarItem:item];
+            [HorosModernControls refreshDynamicTooltipsInCustomView:slot.hostedCustomView forIdentifier:item.itemIdentifier];
         }
     }
     [self setNeedsDisplay:YES];

@@ -236,20 +236,27 @@ public struct HorosAppKitViewSlot: NSViewRepresentable {
 
     public let view: NSView
     public let naturalSize: CGSize
+    public let fallbackTooltip: String?
 
-    public init(view: NSView, naturalSize: CGSize) {
+    public init(view: NSView, naturalSize: CGSize, fallbackTooltip: String? = nil) {
         self.view = view
         self.naturalSize = naturalSize
+        self.fallbackTooltip = fallbackTooltip
     }
 
     public func makeNSView(context: Context) -> ContainerView {
         let container = ContainerView(frame: NSRect(origin: .zero, size: naturalSize))
         container.mount(view, preferredSize: naturalSize)
+        container.toolTip = fallbackTooltip
         return container
     }
 
     public func updateNSView(_ nsView: ContainerView, context: Context) {
         nsView.mount(view, preferredSize: naturalSize)
+        let nextTip = (fallbackTooltip?.isEmpty == false) ? fallbackTooltip : nil
+        if nsView.toolTip != nextTip {
+            nsView.toolTip = nextTip
+        }
     }
 
     public func sizeThatFits(_ proposal: ProposedViewSize, nsView: ContainerView, context: Context) -> CGSize? {
