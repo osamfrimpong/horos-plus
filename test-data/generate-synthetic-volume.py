@@ -59,6 +59,18 @@ def pixels_for_slice(index: int, size: int = 128, modality: str = "CT") -> bytes
     return pixels.tobytes()
 
 
+def pet_radiopharmaceutical_sequence() -> bytes:
+    item_body = b"".join(
+        [
+            text(0x0018, 0x1072, "TM", "120000"),
+            text(0x0018, 0x1074, "DS", "140000000"),
+            text(0x0018, 0x1075, "DS", "6586"),
+        ]
+    )
+    item = struct.pack("<HHI", 0xFFFE, 0xE000, len(item_body)) + item_body
+    return element(0x0054, 0x0016, "SQ", item)
+
+
 def slice_bytes(index: int, modality: str = "CT") -> tuple[bytes, str]:
     sop_class = PET_IMAGE_STORAGE if modality == "PT" else CT_IMAGE_STORAGE
     sop_uid = uid(f"image-{modality}-{index}" if modality == "PT" else f"image-{index}")
@@ -90,6 +102,7 @@ def slice_bytes(index: int, modality: str = "CT") -> tuple[bytes, str]:
             text(0x0008, 0x0070, "LO", "Horos synthetic test"),
             text(0x0010, 0x0010, "PN", "Synthetic^Horos"),
             text(0x0010, 0x0020, "LO", "HOROS-TEST"),
+            *([text(0x0010, 0x1030, "DS", "70")] if modality == "PT" else []),
             text(0x0018, 0x0050, "DS", "1"),
             text(0x0020, 0x000D, "UI", uid("study")),
             text(0x0020, 0x000E, "UI", uid("series-PT" if modality == "PT" else "series")),
@@ -112,7 +125,9 @@ def slice_bytes(index: int, modality: str = "CT") -> tuple[bytes, str]:
             text(0x0028, 0x1051, "DS", "4500" if modality == "PT" else "2000"),
             text(0x0028, 0x1052, "DS", "0" if modality == "PT" else "-1024"),
             text(0x0028, 0x1053, "DS", "1"),
-            *([text(0x0054, 0x1001, "CS", "BQML")] if modality == "PT" else []),
+            *([pet_radiopharmaceutical_sequence(),
+               text(0x0054, 0x1001, "CS", "BQML"),
+               text(0x0054, 0x1102, "CS", "NONE")] if modality == "PT" else []),
             element(0x7FE0, 0x0010, "OW", pixel_data),
         ]
     )
@@ -132,6 +147,9 @@ def main() -> None:
     modalities = ("CT", "PT") if args.with_pet else ("CT",)
     manifest = {"kind": "synthetic CT/PET volume" if args.with_pet else "synthetic CT volume",
                 "slices": 30 * len(modalities), "rows": 128, "columns": 128, "pixel_sha256": {}}
+    if args.with_pet:
+        manifest["pet_suv_reference"] = {"weight_kg": 70, "dose_bq": 140000000,
+                                         "hotspot_bq_per_ml": 4500, "expected_suv_bw": 2.25}
     for modality in modalities:
         for index in range(30):
             content, pixel_hash = slice_bytes(index, modality)

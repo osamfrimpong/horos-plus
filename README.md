@@ -34,14 +34,23 @@ Run `make roi-archive-test` to check ROI archive decoding and invalid input
 handling without starting the app.
 Run `make pixel-accuracy-test` to generate matched synthetic CT/PET volumes and
 compare all 60 independently decoded DCMTK pixel buffers against their known
-hashes. This checks decoding; use Horos's 2D pointer readout to check the
-in-app rescale and display path.
+hashes. With the pinned DICOM samples downloaded, it also checks that MR RLE
+and lossless JPEG 2000 decode to the same pixels as uncompressed MR. It verifies
+the synthetic PET metadata and 2.25 SUVbw reference. Use Horos's 2D pointer
+readout to check the in-app rescale and SUV paths.
 
 On a logged-in desktop with Horos closed, run `make dicom-loopback-test` to
-exercise C-ECHO, C-STORE, and C-FIND against an isolated Horos listener and
-database. The test builds the `storescu` and `findscu` targets from the bundled
+exercise C-ECHO, C-STORE, C-FIND, and C-MOVE against an isolated Horos listener and
+database. The test builds the `storescu`, `findscu`, and `movescu` targets from the bundled
 DCMTK source if needed, uses a temporary port, and checks both the imported
-image and the study returned by the query.
+image and the study returned by the query. C-MOVE returns the same instance to
+a temporary local receiver.
+
+Run `make dicom-tls-loopback-test` to check the bundled DCMTK client tools
+against a temporary local TLS PACS stand-in. It verifies an authenticated
+C-ECHO, encrypted C-STORE, and rejection of untrusted and plaintext clients.
+This does not exercise Horos's own Keychain-backed TLS listener or prove
+interoperability with an external PACS.
 
 ## Viewer smoke test
 
@@ -97,8 +106,10 @@ series. The runner checks for 30 CT and 30 PT images in one study. For a middle
 CT slice, Horos's pointer readout should show about `776` inside the bright
 disk and `-1024` outside it (stored values 1800 and 0, rescale intercept
 `-1024`). This fixture also supports checking ROI persistence, Curved MPR,
-and PET/CT fusion manually. The PET data is synthetic and is for viewer
-behavior checks, not clinical interpretation or SUV accuracy.
+and PET/CT fusion manually. Its middle-slice hotspot has a 2.25 SUVbw reference
+from 4500 Bq/mL, 70 kg patient weight, and 140 MBq injected dose. Use **Convert
+from/to SUV** with those values and check the pointer readout at the hotspot.
+This single synthetic check does not establish clinical SUV accuracy.
 
 With `--with-pet`, use this manual checklist before pressing Return:
 
@@ -111,5 +122,15 @@ With `--with-pet`, use this manual checklist before pressing Return:
 4. Open both CT and PT as 2D viewers. Choose **Fuse/De-Fuse PET/SPECT - CT**,
    then **3D Viewer → 2D Orthogonal MPR**. Check that the fused views render
    and close without a crash.
+5. In the PT viewer, choose **Convert from/to SUV**, enter 70 kg and 140 MBq,
+   and check that the bright hotspot on a middle slice reads about 2.25 SUV.
+
+To test Horos as a DICOM sender against a local receiver, run
+`./test-data/volume-viewer-test.sh --pacs-standin` with Horos closed. Select
+a synthetic image or the Synthetic Horos study row in the isolated database,
+and send to the process-only `PACS_TEST` node. Then press Return in the
+terminal. The runner checks that each received SOP Instance UID belongs to
+the synthetic series and that its decoded pixels match the source. This is
+a local stand-in check, not an external PACS interoperability claim.
 
 For more about the project, visit [horosproject.org](https://horosproject.org/get-involved/).

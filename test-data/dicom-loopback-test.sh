@@ -9,6 +9,7 @@ dcmtk_dir="$repo_root/build/Build/Intermediates.noindex/Horos.build/Release/DCMT
 echo_scu="$repo_root/build/Build/Products/Release/DCMTK/echoscu"
 store_scu="$dcmtk_dir/bin/storescu"
 find_scu="$dcmtk_dir/bin/findscu"
+move_scu="$dcmtk_dir/bin/movescu"
 dump_dcm="$repo_root/build/Build/Products/Release/DCMTK/dcmdump"
 export DCMDICTPATH="$repo_root/build/Build/Products/Release/DCMTK/dicom.dic"
 
@@ -21,6 +22,9 @@ if [[ ! -x "$store_scu" ]]; then
 fi
 if [[ ! -x "$find_scu" ]]; then
     cmake --build "$dcmtk_dir" --target findscu -j 4
+fi
+if [[ ! -x "$move_scu" ]]; then
+    cmake --build "$dcmtk_dir" --target movescu -j 4
 fi
 for command in pgrep python3 sqlite3; do
     if ! command -v "$command" >/dev/null 2>&1; then
@@ -63,6 +67,18 @@ with socket.socket() as sock:
     print(sock.getsockname()[1])
 PY
 )"
+move_port="$(python3 - <<'PY'
+import socket
+with socket.socket() as sock:
+    sock.bind(("127.0.0.1", 0))
+    print(sock.getsockname()[1])
+PY
+)"
+if [[ "$move_port" == "$port" ]]; then
+    echo "Temporary DICOM ports collided; retry the test." >&2
+    exit 1
+fi
+move_destination="({AETitle = MOVE_DEST; Address = 127.0.0.1; Port = $move_port; Activated = 1; TransferSyntax = 0; retrieveMode = 0;})"
 database_root="$run_dir/database"
 mkdir -p "$database_root"
 "$app/Contents/MacOS/Horos" \
@@ -77,6 +93,10 @@ mkdir -p "$database_root"
     -AETITLE HOROS_TEST \
     -STORESCP YES \
     -STORESCPTLS NO \
+    -SERVERS "$move_destination" \
+    -OSIRIXSERVERS '()' \
+    -syncDICOMNodes NO \
+    -searchDICOMBonjour NO \
     -publishDICOMBonjour NO \
     -httpXMLRPCServer NO \
     -automaticWorkspaceLoad NO \
@@ -152,5 +172,34 @@ if [[ $query_matched -ne 1 ]]; then
     exit 1
 fi
 
-echo "DICOM loopback passed: C-ECHO, C-STORE, and C-FIND for 1 imported image."
+fixture="$run_dir/slices/synthetic-ct-015.dcm"
+study_line="$("$dump_dcm" +P 0020,000d "$fixture")"
+instance_line="$("$dump_dcm" +P 0008,0018 "$fixture")"
+if [[ ! "$study_line" =~ \[([^]]+)\] ]]; then
+    echo "Could not read the synthetic study UID." >&2
+    exit 1
+fi
+study_uid="${BASH_REMATCH[1]}"
+if [[ ! "$instance_line" =~ \[([^]]+)\] ]]; then
+    echo "Could not read the synthetic instance UID." >&2
+    exit 1
+fi
+instance_uid="${BASH_REMATCH[1]}"
+mkdir -p "$run_dir/received"
+"$move_scu" -S -to 5 -td 20 -aec HOROS_TEST -aem MOVE_DEST \
+    +P "$move_port" -od "$run_dir/received" \
+    -k 0008,0052=STUDY -k 0020,000D="$study_uid" \
+    127.0.0.1 "$port" >"$run_dir/move.log" 2>&1
+received_files=("$run_dir"/received/*)
+if [[ ${#received_files[@]} -ne 1 || ! -f "${received_files[0]}" ]]; then
+    echo "C-MOVE did not return exactly one file; see $run_dir/move.log" >&2
+    exit 1
+fi
+returned_line="$("$dump_dcm" +P 0008,0018 "${received_files[0]}")"
+if [[ "$returned_line" != *"[$instance_uid]"* ]]; then
+    echo "C-MOVE returned a different DICOM instance; see $run_dir/move.log" >&2
+    exit 1
+fi
+
+echo "DICOM loopback passed: C-ECHO, C-STORE, C-FIND, and C-MOVE for 1 image."
 keep_logs=0
