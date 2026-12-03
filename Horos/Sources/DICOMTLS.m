@@ -36,6 +36,7 @@
  ============================================================================*/
 
 #import "DICOMTLS.h"
+#include <unistd.h>
 
 @implementation DICOMTLS
 
@@ -120,7 +121,8 @@ static NSMutableString *TLS_PRIVATE_KEY_PASSWORD = nil;
     @synchronized(self)
     {
         if (directory == nil)
-            directory = [[NSTemporaryDirectory() stringByAppendingPathComponent:@"HorosTLS"] retain];
+            directory = [[NSTemporaryDirectory() stringByAppendingPathComponent:
+                          [NSString stringWithFormat:@"HorosTLS.%d", getpid()]] retain];
     }
 
     NSError *error = nil;
@@ -147,8 +149,7 @@ static NSMutableString *TLS_PRIVATE_KEY_PASSWORD = nil;
 
 + (void) eraseKeys
 {
-    NSString *directory = [NSTemporaryDirectory() stringByAppendingPathComponent:@"HorosTLS"];
-    [[NSFileManager defaultManager] removeItemAtPath:directory error:nil];
+    [[NSFileManager defaultManager] removeItemAtPath:[DICOMTLS temporaryDirectory] error:nil];
 }
 
 + (NSString*) TLS_PRIVATE_KEY_PASSWORD

@@ -49,8 +49,17 @@ a temporary local receiver.
 Run `make dicom-tls-loopback-test` to check the bundled DCMTK client tools
 against a temporary local TLS PACS stand-in. It verifies an authenticated
 C-ECHO, encrypted C-STORE, and rejection of untrusted and plaintext clients.
-This does not exercise Horos's own Keychain-backed TLS listener or prove
+Run `make horos-tls-listener-test` to exercise Horos's own TLS listener with
+temporary PEM files and an isolated database. This checks authenticated
+C-ECHO, encrypted C-STORE, rejection of untrusted and plaintext clients, and
+TLS 1.2 or newer negotiation. It does not change Keychain identities or prove
 interoperability with an external PACS.
+
+Horos's TLS listener still uses its Keychain identity by default. For a
+process-specific PEM setup, provide both `TLSStoreSCPPrivateKeyFile` and
+`TLSStoreSCPCertificateFile`; when peer verification is enabled, an optional
+`TLSStoreSCPTrustedCertificateFile` adds a trusted PEM certificate. Keep the
+private key in a user-only directory with mode `0600`.
 
 ## Viewer smoke test
 
@@ -132,5 +141,10 @@ and send to the process-only `PACS_TEST` node. Then press Return in the
 terminal. The runner checks that each received SOP Instance UID belongs to
 the synthetic series and that its decoded pixels match the source. This is
 a local stand-in check, not an external PACS interoperability claim.
+
+Use `--pacs-tls-standin` for the same send check with a TLS-only local receiver.
+The process-only destination trusts the receiver's temporary certificate and
+uses Horos's TLS C-STORE client. The runner verifies the received instance UIDs
+and pixels after the send.
 
 For more about the project, visit [horosproject.org](https://horosproject.org/get-involved/).

@@ -2061,7 +2061,7 @@ static NSString *releaseNetworkVariablesSync = @"releaseNetworkVariablesSync";
 		@try
 		{
 			#ifdef WITH_OPENSSL		
-			if(_cipherSuites)
+			if([_cipherSuites count] > 0)
 			{
 				const char *current = NULL;
 				const char *currentOpenSSL;
@@ -2182,7 +2182,7 @@ static NSString *releaseNetworkVariablesSync = @"releaseNetworkVariablesSync";
 					}
 				}
 				
-				if (TCS_ok != tLayer->setCipherSuites(opt_ciphersuites.c_str()))
+				if ([_cipherSuites count] > 0 && TCS_ok != tLayer->setCipherSuites(opt_ciphersuites.c_str()))
 				{
 					[[NSException exceptionWithName:@"DICOM Network Failure (TLS query)" reason:@"Unable to set selected cipher suites" userInfo:nil] raise];
 				}

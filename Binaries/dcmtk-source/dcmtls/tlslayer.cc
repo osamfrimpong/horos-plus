@@ -194,20 +194,25 @@ DcmTLSTransportLayer::DcmTLSTransportLayer(int networkRole, const char *randFile
 #endif
    seedPRNG(randFile);
 
-   SSL_METHOD *method = NULL;
+   const SSL_METHOD *method = NULL;
    switch (networkRole)
    {
      case DICOM_APPLICATION_ACCEPTOR: 
-       method = (SSL_METHOD *) TLSv1_server_method();
+       method = TLS_server_method();
        break;
      case DICOM_APPLICATION_REQUESTOR:
-       method = (SSL_METHOD *) TLSv1_client_method();
+       method = TLS_client_method();
        break;
      default:
-       method = (SSL_METHOD *) TLSv1_method();
+       method = TLS_method();
        break;
    }
    transportLayerContext = SSL_CTX_new(method);
+   if (transportLayerContext && SSL_CTX_set_min_proto_version(transportLayerContext, TLS1_2_VERSION) != 1)
+   {
+      SSL_CTX_free(transportLayerContext);
+      transportLayerContext = NULL;
+   }
 
 #ifdef DEBUG
    if (transportLayerContext == NULL)

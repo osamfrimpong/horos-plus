@@ -393,6 +393,14 @@ void errmsg(const char* msg, ...)
 					return;
 				}
 			}
+			NSString *trustedCertificateFile = [[NSUserDefaults standardUserDefaults] stringForKey:@"TLSStoreSCPTrustedCertificateFile"];
+			if (trustedCertificateFile.length > 0 &&
+				TCS_ok != tLayer->addTrustedCertificateFile([trustedCertificateFile cStringUsingEncoding:NSUTF8StringEncoding], SSL_FILETYPE_PEM))
+			{
+				NSString *errMessage = [NSString stringWithFormat:@"DICOM TLS listener could not load trusted certificate file %@.", trustedCertificateFile];
+				[[AppController sharedAppController] performSelectorOnMainThread:@selector(displayListenerError:) withObject:errMessage waitUntilDone:NO];
+				return;
+			}
 			
 			//--add-cert-dir //// add certificates in d to list of certificates
 			//.... needs to use OpenSSL & rename files (see http://forum.dicom-cd.de/viewtopic.php?p=3237&sid=bd17bd76876a8fd9e7fdf841b90cf639 )
@@ -419,12 +427,23 @@ void errmsg(const char* msg, ...)
 		
 //		if (_doAuthenticate)
 		{			
-			tLayer->setPrivateKeyPasswd([[DICOMTLS TLS_PRIVATE_KEY_PASSWORD] cStringUsingEncoding:NSUTF8StringEncoding]);
-			
-			[DICOMTLS generateCertificateAndKeyForLabel:TLS_KEYCHAIN_IDENTITY_NAME_SERVER withStringID:@"StoreSCPTLS"]; // export certificate/key from the Keychain to the disk
-			
-			NSString *_privateKeyFile = [DICOMTLS keyPathForLabel:TLS_KEYCHAIN_IDENTITY_NAME_SERVER withStringID:@"StoreSCPTLS"]; // generates the PEM file for the private key
-			NSString *_certificateFile = [DICOMTLS certificatePathForLabel:TLS_KEYCHAIN_IDENTITY_NAME_SERVER withStringID:@"StoreSCPTLS"]; // generates the PEM file for the certificate
+			NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+			NSString *_privateKeyFile = [defaults stringForKey:@"TLSStoreSCPPrivateKeyFile"];
+			NSString *_certificateFile = [defaults stringForKey:@"TLSStoreSCPCertificateFile"];
+			if ((_privateKeyFile.length == 0) != (_certificateFile.length == 0))
+			{
+				[[AppController sharedAppController] performSelectorOnMainThread:@selector(displayListenerError:)
+					withObject:@"DICOM TLS listener requires both a PEM private key and certificate file."
+					waitUntilDone:NO];
+				return;
+			}
+			if (_privateKeyFile.length == 0)
+			{
+				tLayer->setPrivateKeyPasswd([[DICOMTLS TLS_PRIVATE_KEY_PASSWORD] cStringUsingEncoding:NSUTF8StringEncoding]);
+				[DICOMTLS generateCertificateAndKeyForLabel:TLS_KEYCHAIN_IDENTITY_NAME_SERVER withStringID:@"StoreSCPTLS"];
+				_privateKeyFile = [DICOMTLS keyPathForLabel:TLS_KEYCHAIN_IDENTITY_NAME_SERVER withStringID:@"StoreSCPTLS"];
+				_certificateFile = [DICOMTLS certificatePathForLabel:TLS_KEYCHAIN_IDENTITY_NAME_SERVER withStringID:@"StoreSCPTLS"];
+			}
 			
 			if (TCS_ok != tLayer->setPrivateKeyFile([_privateKeyFile cStringUsingEncoding:NSUTF8StringEncoding], SSL_FILETYPE_PEM))
 			{
@@ -459,7 +478,7 @@ void errmsg(const char* msg, ...)
 		
 		NSArray *_cipherSuites = [NSArray arrayWithArray:selectedCipherSuites];
 		
-		if(_cipherSuites)
+		if([_cipherSuites count] > 0)
 		{
 			const char *current = NULL;
 			const char *currentOpenSSL;

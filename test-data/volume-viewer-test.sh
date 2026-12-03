@@ -7,11 +7,13 @@ repo_root="$(cd "$script_dir/.." && pwd)"
 app="${HOROS_APP:-$repo_root/build/Build/Products/Release/Horos.app}"
 with_pet=0
 pacs_standin=0
+pacs_tls_standin=0
 for option in "$@"; do
     case "$option" in
         --with-pet) with_pet=1 ;;
         --pacs-standin) pacs_standin=1 ;;
-        *) echo "Usage: $0 [--with-pet | --pacs-standin]" >&2; exit 2 ;;
+        --pacs-tls-standin) pacs_standin=1; pacs_tls_standin=1 ;;
+        *) echo "Usage: $0 [--with-pet | --pacs-standin | --pacs-tls-standin]" >&2; exit 2 ;;
     esac
 done
 if [[ $with_pet -eq 1 && $pacs_standin -eq 1 ]]; then
@@ -118,11 +120,25 @@ with socket.socket() as sock:
     print(sock.getsockname()[1])
 PY
 )"
-    "$store_scp" -aet PACS_TEST -od "$run_dir/received" "$port" >"$run_dir/PACS.log" 2>&1 &
+    if [[ $pacs_tls_standin -eq 1 ]]; then
+        openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+            -keyout "$run_dir/key.pem" -out "$run_dir/cert.pem" \
+            -subj /CN=localhost >"$run_dir/openssl.log" 2>&1
+        chmod 600 "$run_dir/key.pem"
+        "$store_scp" -aet PACS_TEST +tls "$run_dir/key.pem" "$run_dir/cert.pem" \
+            -pw -ic -od "$run_dir/received" "$port" >"$run_dir/PACS.log" 2>&1 &
+    else
+        "$store_scp" -aet PACS_TEST -od "$run_dir/received" "$port" >"$run_dir/PACS.log" 2>&1 &
+    fi
     server_pid=$!
     pacs_ready=0
     for ((attempt=0; attempt<20; attempt++)); do
-        if "$echo_scu" -to 2 -aec PACS_TEST 127.0.0.1 "$port" >"$run_dir/PACS-echo.log" 2>&1; then
+        if [[ $pacs_tls_standin -eq 1 ]]; then
+            echo_args=(+tls "$run_dir/key.pem" "$run_dir/cert.pem" -pw +cf "$run_dir/cert.pem" -rc)
+        else
+            echo_args=()
+        fi
+        if "$echo_scu" -to 2 -aec PACS_TEST "${echo_args[@]}" 127.0.0.1 "$port" >"$run_dir/PACS-echo.log" 2>&1; then
             pacs_ready=1
             break
         fi
@@ -136,7 +152,12 @@ PY
         echo "PACS stand-in did not answer C-ECHO." >&2
         exit 1
     fi
-    node="({AETitle = PACS_TEST; Address = 127.0.0.1; Port = $port; Activated = 1; Send = 1; TransferSyntax = 0; retrieveMode = 0;})"
+    if [[ $pacs_tls_standin -eq 1 ]]; then
+        tls_node="TLSEnabled = 1; TLSAuthenticated = 0; TLSCertificateVerification = 0; TLSTrustedCertificateFile = $run_dir/cert.pem; TLSCipherSuites = ();"
+    else
+        tls_node=''
+    fi
+    node="({AETitle = PACS_TEST; Address = 127.0.0.1; Port = $port; Activated = 1; Send = 1; TransferSyntax = 0; retrieveMode = 0; $tls_node})"
     pacs_args=(-SERVERS "$node" -OSIRIXSERVERS '()' -syncDICOMNodes NO -searchDICOMBonjour NO)
 fi
 "$app/Contents/MacOS/Horos" \
@@ -147,6 +168,7 @@ fi
     -moveToApplicationsFolderAlertSuppress YES \
     -COPYDATABASE NO \
     -CheckHorosUpdates NO \
+    -MOUNT 2 \
     -STORESCP NO \
     -STORESCPTLS NO \
     "${pacs_args[@]}" \
@@ -192,6 +214,7 @@ fi
 if [[ $pacs_standin -eq 1 ]]; then
     echo "In the isolated Horos database, select a synthetic image or the Synthetic Horos study row."
     echo "Click Send (or Export to DICOM Network Node), choose PACS_TEST, and complete the send."
+    if [[ $pacs_tls_standin -eq 1 ]]; then echo "PACS_TEST accepts only TLS connections in this run."; fi
 elif [[ $with_pet -eq 1 ]]; then
     modality_counts="$(sqlite3 "$database_file" 'SELECT ZSERIES.ZMODALITY, COUNT(ZIMAGE.Z_PK) FROM ZSERIES JOIN ZIMAGE ON ZIMAGE.ZSERIES = ZSERIES.Z_PK GROUP BY ZSERIES.ZMODALITY ORDER BY ZSERIES.ZMODALITY;')"
     if [[ "$modality_counts" != $'CT|30\nPT|30' ]]; then

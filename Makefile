@@ -1,4 +1,4 @@
-.PHONY: Horos clean macos-27-compatibility-check dicom-buffer-test roi-archive-test pixel-accuracy-test dicom-loopback-test dicom-tls-loopback-test viewer-smoke-test viewer-smoke-test-all
+.PHONY: Horos clean macos-27-compatibility-check dicom-buffer-test roi-archive-test pixel-accuracy-test dicom-loopback-test dicom-tls-loopback-test horos-tls-listener-test viewer-smoke-test viewer-smoke-test-all
 
 CONFIG ?= Debug
 DERIVED_DATA ?= build
@@ -26,6 +26,9 @@ dicom-loopback-test:
 
 dicom-tls-loopback-test:
 	@./test-data/dicom-tls-loopback-test.sh
+
+horos-tls-listener-test:
+	@./test-data/horos-tls-listener-test.sh
 
 viewer-smoke-test:
 	@./test-data/viewer-smoke-test.sh

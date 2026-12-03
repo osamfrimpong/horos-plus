@@ -1279,7 +1279,7 @@ static OFCondition cstore(T_ASC_Association * assoc, const OFString& fname)
 	{
 	#ifndef OSIRIX_LIGHT
 	#ifdef WITH_OPENSSL
-		if(_cipherSuites)
+		if([_cipherSuites count] > 0)
 		{
             @synchronized( opensslSync)
             {
@@ -1444,6 +1444,15 @@ static OFCondition cstore(T_ASC_Association * assoc, const OFString& fname)
                             [localException raise];
                         }
                     }
+                    NSString *trustedCertificateFile = [_extraParameters objectForKey:@"TLSTrustedCertificateFile"];
+                    if (trustedCertificateFile.length > 0 &&
+                        TCS_ok != tLayer->addTrustedCertificateFile([trustedCertificateFile cStringUsingEncoding:NSUTF8StringEncoding], SSL_FILETYPE_PEM))
+                    {
+                        localException = [[NSException exceptionWithName:@"DICOM Network Failure (STORE-SCU TLS)"
+                            reason:[NSString stringWithFormat:@"Unable to load trusted certificate file %@", trustedCertificateFile]
+                            userInfo:nil] retain];
+                        [localException raise];
+                    }
                         
                             //--add-cert-dir //// add certificates in d to list of certificates
                             //.... needs to use OpenSSL & rename files (see http://forum.dicom-cd.de/viewtopic.php?p=3237&sid=bd17bd76876a8fd9e7fdf841b90cf639 )
@@ -1496,7 +1505,7 @@ static OFCondition cstore(T_ASC_Association * assoc, const OFString& fname)
                     }
                 }
                 
-                if (TCS_ok != tLayer->setCipherSuites(opt_ciphersuites.c_str()))
+				if ([_cipherSuites count] > 0 && TCS_ok != tLayer->setCipherSuites(opt_ciphersuites.c_str()))
                 {
                     localException = [[NSException exceptionWithName:@"DICOM Network Failure (STORE-SCU TLS)" reason:@"Unable to set selected cipher suites" userInfo:nil] retain];
                     [localException raise];
