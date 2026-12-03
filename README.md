@@ -32,6 +32,16 @@ Run `make dicom-buffer-test` to check DICOM peer-address and C-MOVE path length
 boundaries without starting the app.
 Run `make roi-archive-test` to check ROI archive decoding and invalid input
 handling without starting the app.
+Run `make pixel-accuracy-test` to generate matched synthetic CT/PET volumes and
+compare all 60 independently decoded DCMTK pixel buffers against their known
+hashes. This checks decoding; use Horos's 2D pointer readout to check the
+in-app rescale and display path.
+
+On a logged-in desktop with Horos closed, run `make dicom-loopback-test` to
+exercise C-ECHO, C-STORE, and C-FIND against an isolated Horos listener and
+database. The test builds the `storescu` and `findscu` targets from the bundled
+DCMTK source if needed, uses a temporary port, and checks both the imported
+image and the study returned by the query.
 
 ## Viewer smoke test
 
@@ -81,5 +91,25 @@ to Horos; 3D rendering still requires a person to inspect the windows.
 
 Pass only individual DICOM files to Horos scripting. Passing the generated
 folder to `SelectImageFile` can cause Horos to scan a wider directory.
+
+Pass `--with-pet` to `volume-viewer-test.sh` to include a spatially aligned PT
+series. The runner checks for 30 CT and 30 PT images in one study. For a middle
+CT slice, Horos's pointer readout should show about `776` inside the bright
+disk and `-1024` outside it (stored values 1800 and 0, rescale intercept
+`-1024`). This fixture also supports checking ROI persistence, Curved MPR,
+and PET/CT fusion manually. The PET data is synthetic and is for viewer
+behavior checks, not clinical interpretation or SUV accuracy.
+
+With `--with-pet`, use this manual checklist before pressing Return:
+
+1. Open a middle CT slice. Hover over the bright disk and background; check
+   values of about `776` and `-1024` in the 2D viewer readout.
+2. Draw a rectangle ROI on that CT slice, close its 2D viewer, and reopen the
+   series. Check that the ROI is still visible.
+3. With CT active, choose **3D Viewer → 3D Curved-MPR**. Draw a path, switch
+   Straightened/Stretched and Standard/High-Res, then close and reopen it.
+4. Open both CT and PT as 2D viewers. Choose **Fuse/De-Fuse PET/SPECT - CT**,
+   then **3D Viewer → 2D Orthogonal MPR**. Check that the fused views render
+   and close without a crash.
 
 For more about the project, visit [horosproject.org](https://horosproject.org/get-involved/).

@@ -13,15 +13,19 @@ int main(int argc, const char *argv[])
         if (![encoded writeToFile:path atomically:YES])
             return 2;
 
-        if (![HorosReadROIArchive(encoded, nil) isEqualToArray:expected])
+        if (![HorosReadROIArchive(encoded, nil, [NSString class]) isEqualToArray:expected])
             return 1;
-        if (![HorosReadROIArchive(nil, path) isEqualToArray:expected])
+        if (![HorosReadROIArchive(nil, path, [NSString class]) isEqualToArray:expected])
             return 1;
-        if (HorosReadROIArchive(nil, nil) != nil)
+        if (HorosReadROIArchive(nil, nil, [NSString class]) != nil)
             return 1;
-        if (HorosReadROIArchive([NSArchiver archivedDataWithRootObject:@"wrong type"], nil) != nil)
+        if (HorosReadROIArchive([NSArchiver archivedDataWithRootObject:@"wrong type"], nil, [NSString class]) != nil)
             return 1;
-        if (HorosReadROIArchive([NSData dataWithBytes:"invalid" length:7], nil) != nil)
+        if (HorosReadROIArchive([NSArchiver archivedDataWithRootObject:@[@"valid", @1]], nil, [NSString class]) != nil)
+            return 1;
+        if (HorosReadROIArchive(encoded, nil, Nil) != nil)
+            return 1;
+        if (HorosReadROIArchive([NSData dataWithBytes:"invalid" length:7], nil, [NSString class]) != nil)
             return 1;
     }
     return 0;

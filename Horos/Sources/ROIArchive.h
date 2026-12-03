@@ -3,7 +3,7 @@
 
 #import <Foundation/Foundation.h>
 
-static inline NSArray *HorosReadROIArchive(NSData *data, NSString *path)
+static inline NSArray *HorosReadROIArchive(NSData *data, NSString *path, Class expectedItemClass)
 {
     id archive = nil;
     @try
@@ -18,7 +18,12 @@ static inline NSArray *HorosReadROIArchive(NSData *data, NSString *path)
         NSLog(@"Failed to read ROI archive: %@", exception);
         return nil;
     }
-    return [archive isKindOfClass:[NSArray class]] ? archive : nil;
+    if (![archive isKindOfClass:[NSArray class]] || expectedItemClass == Nil)
+        return nil;
+    for (id item in archive)
+        if (![item isKindOfClass:expectedItemClass])
+            return nil;
+    return archive;
 }
 
 #endif

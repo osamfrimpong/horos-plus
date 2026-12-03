@@ -13066,7 +13066,7 @@ static float oldsetww, oldsetwl;
                         NSString *str = [study roiPathForImage: [fileList[ mIndex] objectAtIndex:i] inArray: roisArray];
                         
                         NSData *data = [SRAnnotation roiFromDICOM: str];
-                        NSArray *array = HorosReadROIArchive(data, str);
+                        NSArray *array = HorosReadROIArchive(data, str, [ROI class]);
                         
                         if( array)
                         {

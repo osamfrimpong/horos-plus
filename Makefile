@@ -1,4 +1,4 @@
-.PHONY: Horos clean macos-27-compatibility-check dicom-buffer-test roi-archive-test viewer-smoke-test viewer-smoke-test-all
+.PHONY: Horos clean macos-27-compatibility-check dicom-buffer-test roi-archive-test pixel-accuracy-test dicom-loopback-test viewer-smoke-test viewer-smoke-test-all
 
 CONFIG ?= Debug
 DERIVED_DATA ?= build
@@ -17,6 +17,12 @@ dicom-buffer-test:
 
 roi-archive-test:
 	@./test-data/roi-archive-test.sh
+
+pixel-accuracy-test:
+	@python3 ./test-data/pixel-accuracy-test.py
+
+dicom-loopback-test:
+	@./test-data/dicom-loopback-test.sh
 
 viewer-smoke-test:
 	@./test-data/viewer-smoke-test.sh
