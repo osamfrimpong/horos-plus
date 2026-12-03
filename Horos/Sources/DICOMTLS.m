@@ -114,17 +114,41 @@
 
 static NSMutableString *TLS_PRIVATE_KEY_PASSWORD = nil;
 
++ (NSString *)temporaryDirectory
+{
+    static NSString *directory = nil;
+    @synchronized(self)
+    {
+        if (directory == nil)
+            directory = [[NSTemporaryDirectory() stringByAppendingPathComponent:@"HorosTLS"] retain];
+    }
+
+    NSError *error = nil;
+    if (![[NSFileManager defaultManager] createDirectoryAtPath:directory
+                                   withIntermediateDirectories:YES
+                                                    attributes:[NSDictionary dictionaryWithObject:[NSNumber numberWithUnsignedLong:0700]
+                                                                                         forKey:NSFilePosixPermissions]
+                                                         error:&error])
+        [NSException raise:@"DICOM TLS temporary directory failure" format:@"Could not create %@: %@", directory, error];
+    return directory;
+}
+
++ (const char *)writeSeedFilePathUTF8
+{
+    [DICOMTLS temporaryDirectory];
+    static NSString *path = nil;
+    @synchronized(self)
+    {
+        if (path == nil)
+            path = [[[DICOMTLS temporaryDirectory] stringByAppendingPathComponent:@"OsiriXTLSSeedWrite"] retain];
+    }
+    return [path UTF8String];
+}
+
 + (void) eraseKeys
 {
-    for( NSString *path in [[NSFileManager defaultManager] contentsOfDirectoryAtPath: @"/tmp" error: nil])
-    {
-        path = [@"/tmp/" stringByAppendingPathComponent: path];
-        
-        if( [path hasPrefix: TLS_SEED_FILE] || [path hasPrefix: [NSString stringWithUTF8String: TLS_WRITE_SEED_FILE]] || [path hasPrefix: TLS_PRIVATE_KEY_FILE] || [path hasPrefix: TLS_CERTIFICATE_FILE] || [path hasPrefix: TLS_TRUSTED_CERTIFICATES_DIR])
-        {
-            [[NSFileManager defaultManager] removeItemAtPath: path error: nil];
-        }
-    }
+    NSString *directory = [NSTemporaryDirectory() stringByAppendingPathComponent:@"HorosTLS"];
+    [[NSFileManager defaultManager] removeItemAtPath:directory error:nil];
 }
 
 + (NSString*) TLS_PRIVATE_KEY_PASSWORD

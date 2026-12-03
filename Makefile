@@ -1,4 +1,4 @@
-.PHONY: Horos clean macos-27-compatibility-check viewer-smoke-test viewer-smoke-test-all
+.PHONY: Horos clean macos-27-compatibility-check dicom-buffer-test roi-archive-test viewer-smoke-test viewer-smoke-test-all
 
 CONFIG ?= Debug
 DERIVED_DATA ?= build
@@ -11,6 +11,12 @@ clean:
 
 macos-27-compatibility-check:
 	@./test-data/macos-27-compatibility-check.sh
+
+dicom-buffer-test:
+	@./test-data/dicom-buffer-test.sh
+
+roi-archive-test:
+	@./test-data/roi-archive-test.sh
 
 viewer-smoke-test:
 	@./test-data/viewer-smoke-test.sh

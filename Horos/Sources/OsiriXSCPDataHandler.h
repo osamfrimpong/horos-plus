@@ -90,5 +90,5 @@
 - (int)moveMatchFound;
 
 - (OFCondition)nextFindObject:(DcmDataset *)dataset  isComplete:(BOOL *)isComplete;
-- (OFCondition)nextMoveObject:(char *)imageFileName;
+- (OFCondition)nextMoveObject:(char *)imageFileName length:(size_t)imageFileNameSize;
 @end

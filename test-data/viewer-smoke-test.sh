@@ -128,6 +128,13 @@ for fixture in "${fixtures[@]}"; do
         exit 1
     fi
 
+    # Database creation precedes AppKit and Apple Events registration.
+    sleep 5
+    if ! kill -0 "$app_pid" 2>/dev/null; then
+        echo "Horos exited before the UI was ready for $name" >&2
+        exit 1
+    fi
+
     osascript "$run_dir/viewer-smoke.scpt" "$fixture"
     for ((attempt=0; attempt<20; attempt++)); do
         if ! kill -0 "$app_pid" 2>/dev/null; then break; fi

@@ -39,6 +39,7 @@
 
 #import "AsyncSocket.h"
 #import "OsiriXSCPDataHandler.h"
+#include "DICOMBuffer.h"
 #import "DicomFile.h"
 #import "DicomFileDCMTKCategory.h"
 #import "BrowserController.h"
@@ -1931,7 +1932,7 @@ extern BOOL forkedProcess;
 	return EC_Normal;
 }
 
-- (OFCondition)nextMoveObject:(char *)imageFileName
+- (OFCondition)nextMoveObject:(char *)imageFileName length:(size_t)imageFileNameSize
 {
 	OFCondition ret = EC_Normal;
 	
@@ -1944,7 +1945,9 @@ extern BOOL forkedProcess;
     if( moveArray == nil)
         return EC_IllegalParameter;
     
-    strcpy(imageFileName, [[moveArray objectAtIndex: moveArrayEnumerator] UTF8String]);
+    const char *path = [[moveArray objectAtIndex: moveArrayEnumerator] UTF8String];
+    if (!HorosCopyDICOMFilePath(imageFileName, imageFileNameSize, path))
+        return EC_IllegalParameter;
     
 	moveArrayEnumerator++;
 	

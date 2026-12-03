@@ -908,7 +908,12 @@ OFCondition DcmQueryRetrieveOsiriXDatabaseHandle::nextMoveResponse(
 	if( handle -> dataHandler == 0L)
 		handle -> dataHandler = [OsiriXSCPDataHandler allocRequestDataHandler];
 		
-	OFCondition cond = [handle->dataHandler nextMoveObject:imageFileName];
+	OFCondition cond = [handle->dataHandler nextMoveObject:imageFileName length:MAXPATHLEN + 1];
+	if (cond.bad())
+	{
+		status->setStatus(STATUS_MOVE_Failed_UnableToProcess);
+		return cond;
+	}
 	DcmFileFormat fileformat;
 	cond = fileformat.loadFile(imageFileName);
 	

@@ -72,6 +72,7 @@
 
 
 #include "DCMTKVerifySCU.h"
+#include "DICOMBuffer.h"
 #include "osconfig.h"    /* make sure OS specific configuration is included first */
 
 #define INCLUDE_CSTDLIB
@@ -339,8 +340,12 @@ static const char* transferSyntaxes[] = {
 	
 	/* Figure out the presentation addresses and copy the */
 	/* corresponding values into the association parameters.*/
-	gethostname(localHost, sizeof(localHost) - 1);
-	sprintf(peerHost, "%s:%d", opt_peer, (int)opt_port);
+	if (gethostname(localHost, sizeof(localHost) - 1) != 0)
+	    [[NSException exceptionWithName:@"DICOM Network Failure (verifyscu)" reason:@"Could not determine the local hostname." userInfo:nil] raise];
+	localHost[sizeof(localHost) - 1] = '\0';
+	int peerHostValid = HorosFormatDICOMPeerAddress(peerHost, sizeof(peerHost), opt_peer, (unsigned int)opt_port);
+	if (!peerHostValid)
+	    [[NSException exceptionWithName:@"DICOM Network Failure (verifyscu)" reason:@"Remote hostname exceeds the DICOM presentation address limit." userInfo:nil] raise];
 	//NSLog(@"peer host: %s", peerHost);
 	ASC_setPresentationAddresses(params, localHost, peerHost);
 	

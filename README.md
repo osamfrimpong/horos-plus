@@ -28,6 +28,11 @@ xcodebuild -project Horos.xcodeproj -scheme Horos -configuration Release \
 
 For a Debug build, run `make`. To prepare the bundled archives separately, build the `Unzip Binaries` target.
 
+Run `make dicom-buffer-test` to check DICOM peer-address and C-MOVE path length
+boundaries without starting the app.
+Run `make roi-archive-test` to check ROI archive decoding and invalid input
+handling without starting the app.
+
 ## Viewer smoke test
 
 On a logged-in macOS desktop, build the Release app, quit any running Horos
@@ -55,5 +60,26 @@ This checks viewer startup and lifecycle, not image pixel accuracy or 3D views.
 
 Set `HOROS_APP=/path/to/Horos.app` to test a different build, or pass one or
 more DICOM paths to `./test-data/viewer-smoke-test.sh` to test other fixtures.
+
+## Manual 3D viewer check
+
+On a logged-in desktop, quit Horos and run:
+
+```sh
+./test-data/volume-viewer-test.sh
+```
+
+The runner generates a synthetic 30-slice CT volume in a temporary directory,
+launches Horos with a separate temporary database, imports the slices one file
+at a time, and checks for exactly 30 images in one series and one study. Once
+it prints that the import succeeded, open MPR, Volume Rendering, and Endoscopy
+from the synthetic series. Check that each view renders and closes without a
+crash, then press Return in the terminal to close the test app and remove its
+database. If the runner fails, it keeps the temporary database and log and
+prints their location. The check requires Apple Events access from the terminal
+to Horos; 3D rendering still requires a person to inspect the windows.
+
+Pass only individual DICOM files to Horos scripting. Passing the generated
+folder to `SelectImageFile` can cause Horos to scan a wider directory.
 
 For more about the project, visit [horosproject.org](https://horosproject.org/get-involved/).

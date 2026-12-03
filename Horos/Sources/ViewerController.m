@@ -104,6 +104,7 @@
 #import "NSFont_OpenGL.h"
 #import "Reports.h"
 #import "SRAnnotation.h"
+#import "ROIArchive.h"
 #import "CalciumScoringWindowController.h"
 #import "EndoscopySegmentationController.h"
 #import "HornRegistration.h"
@@ -13065,17 +13066,7 @@ static float oldsetww, oldsetwl;
                         NSString *str = [study roiPathForImage: [fileList[ mIndex] objectAtIndex:i] inArray: roisArray];
                         
                         NSData *data = [SRAnnotation roiFromDICOM: str];
-                        
-                        if( data)
-                            if( data)
-                                array = [NSUnarchiver unarchiveObjectWithData: data];
-                            else
-                                array = [NSUnarchiver unarchiveObjectWithFile: str];
-                        }
-                        @catch (NSException * e)
-                        {
-                            NSLog( @"failed to read a ROI");
-                        }
+                        NSArray *array = HorosReadROIArchive(data, str);
                         
                         if( array)
                         {

@@ -38,6 +38,7 @@
 #import "LogManager.h"
 #import "AppController.h"
 #import "DCMTKStoreSCU.h"
+#include "DICOMBuffer.h"
 #import "BrowserController.h"
 #import "DicomFile.h"
 #import "Notifications.h"
@@ -1552,8 +1553,12 @@ static OFCondition cstore(T_ASC_Association * assoc, const OFString& fname)
         
         /* Figure out the presentation addresses and copy the */
         /* corresponding values into the association parameters.*/
-        gethostname(localHost, sizeof(localHost) - 1);
-        sprintf(peerHost, "%s:%d", opt_peer, (int)opt_port);
+        if (gethostname(localHost, sizeof(localHost) - 1) != 0)
+            [[NSException exceptionWithName:@"DICOM Network Failure (STORE-SCU)" reason:@"Could not determine the local hostname." userInfo:nil] raise];
+        localHost[sizeof(localHost) - 1] = '\0';
+        int peerHostValid = HorosFormatDICOMPeerAddress(peerHost, sizeof(peerHost), opt_peer, (unsigned int)opt_port);
+        if (!peerHostValid)
+            [[NSException exceptionWithName:@"DICOM Network Failure (STORE-SCU)" reason:@"Remote hostname exceeds the DICOM presentation address limit." userInfo:nil] raise];
         //NSLog(@"peer host: %s", peerHost);
         ASC_setPresentationAddresses(params, localHost, peerHost);
         
